@@ -23,6 +23,7 @@ const io = new Server(server, { cors: { origin: true, methods: ['GET','POST'] },
 const rooms = new Map();
 const MAX_PLAYERS = 4;
 const THREE_CLAMP = (v,min,max)=>Math.max(min,Math.min(max,v));
+const ARENA_BLOCKS=[[-23,-13,6,1.5],[23,13,6,1.5],[-30,4,4.5,4],[30,-4,4.5,4],[-12,-12,2.5,1.5],[12,-14,2.5,1.5],[-17,10,2.5,1.5],[16,12,2.5,1.5],[0,-20,2.5,1.5],[0,18,2.5,1.5],[-8,-3,1,1],[8,4,1,1],[-28,20,1,1],[28,-20,1,1]];
 const playersScore = room => Math.max(0,...[...room.players.values()].map(p=>p.kills));
 const cleanName = value => String(value || 'Soldier').replace(/[^a-zA-Z0-9ก-๙ _-]/g, '').trim().slice(0, 16) || 'Soldier';
 const roomSummary = room => ({ id: room.id, name: room.name, mode: room.mode, map: room.map, players: room.players.size, maxPlayers: MAX_PLAYERS, status: room.status, private: room.private });
@@ -109,6 +110,7 @@ io.on('connection', socket => {
     const nx=Number.isFinite(data.x)?data.x:p.x, nz=Number.isFinite(data.z)?data.z:p.z;
     const dx=nx-p.x,dz=nz-p.z,dist=Math.hypot(dx,dz),maxStep=11*elapsed+.9;
     if(dist>maxStep){const scale=maxStep/dist;p.x+=dx*scale;p.z+=dz*scale;}else{p.x=THREE_CLAMP(nx,-38,38);p.z=THREE_CLAMP(nz,-38,38);}
+    if(ARENA_BLOCKS.some(([x,z,hx,hz])=>Math.abs(p.x-x)<hx+.45&&Math.abs(p.z-z)<hz+.45)){p.x-=dist>maxStep?dx*(maxStep/dist):dx;p.z-=dist>maxStep?dz*(maxStep/dist):dz;}
     p.y=0;
     if(Number.isFinite(data.yaw))p.yaw=data.yaw;
     if(Number.isFinite(data.pitch))p.pitch=Math.max(-1.15,Math.min(1.15,data.pitch));
