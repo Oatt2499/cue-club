@@ -1,63 +1,32 @@
 <!doctype html>
-<html lang="th">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>CUE CLUB</title>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>CUE CLUB</title>
 <style>
-:root{color-scheme:dark;--gold:#e9bd65;--bg:#101713;--panel:#19231e;--muted:#aab8ad}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#26392d,#0c120f 65%);font-family:system-ui,sans-serif;color:#f5f5ef;min-height:100vh}
-header{padding:18px 16px;text-align:center;border-bottom:1px solid #ffffff18}h1{margin:0;color:var(--gold);letter-spacing:5px;font-size:clamp(28px,7vw,42px)}header p{margin:5px 0 0;color:var(--muted);font-size:13px}
-main{width:min(960px,100%);margin:auto;padding:16px;display:grid;gap:14px}.panel{background:#19231eeF;border:1px solid #ffffff18;border-radius:16px;padding:15px;box-shadow:0 12px 35px #0005}
-.row{display:flex;gap:8px;flex-wrap:wrap}input,button{font:inherit;border-radius:10px;padding:12px;border:1px solid #ffffff25}input{background:#0d1510;color:white;min-width:0;flex:1}button{background:var(--gold);color:#21190b;font-weight:700;border:0;cursor:pointer}button.secondary{background:#34463a;color:white}button:disabled{opacity:.45}
-#status{color:var(--muted);font-size:13px;margin-top:8px}.game{display:grid;grid-template-columns:1fr;gap:12px}canvas{display:block;width:100%;height:auto;aspect-ratio:1.8;background:#075c3c;border:10px solid #5c351d;border-radius:14px;touch-action:none}
-.players{display:flex;gap:8px;flex-wrap:wrap}.player{background:#26372c;border-radius:9px;padding:8px 10px;font-size:13px}.player.me{outline:1px solid var(--gold)}
-#messages{height:130px;overflow:auto;background:#0d1510;border-radius:10px;padding:9px;font-size:13px;color:#dce5dc}#messages div{margin:3px 0}.small{font-size:12px;color:var(--muted)}
-@media(min-width:760px){.game{grid-template-columns:1.5fr 1fr;align-items:start}}
-</style>
-</head>
-<body>
-<header><h1>CUE CLUB</h1><p>ONLINE SNOOKER & POOL CLUB</p></header>
-<main>
-<section class="panel">
-<h2 style="margin:0 0 12px;color:var(--gold)">เข้าร่วมโต๊ะ</h2>
-<div class="row"><input id="name" maxlength="18" placeholder="ชื่อผู้เล่น" value="Player"><input id="room" maxlength="8" placeholder="รหัสห้อง เช่น CLUB1" value="CLUB1"><button id="join">เข้าห้อง</button></div>
-<div id="status">กำลังเชื่อมต่อเซิร์ฟเวอร์...</div>
-</section>
-<section class="panel game">
-<div><h2 style="margin:0 0 10px;color:var(--gold)">โต๊ะฝึกซ้อม</h2>
-<canvas id="table" width="900" height="500"></canvas>
-<p class="small">หน้าจอนี้เป็นโต๊ะตัวอย่างสำหรับทดสอบการเชื่อมต่อและการแสดงผลบนมือถือ</p></div>
-<div><h3 style="margin:0 0 9px">ผู้เล่นในห้อง <span id="count">0/4</span></h3><div class="players" id="players"></div>
-<h3>แชตในห้อง</h3><div id="messages"></div><div class="row" style="margin-top:8px"><input id="chatInput" placeholder="พิมพ์ข้อความ..." maxlength="160"><button id="send">ส่ง</button></div>
-<div class="row" style="margin-top:12px"><button class="secondary" id="leave">ออกจากห้อง</button></div>
-</div>
-</section>
-</main>
-<script src="/socket.io/socket.io.js"></script>
-<script>
-const socket=io();
-const $=id=>document.getElementById(id);
-let currentRoom=null,myId=null;
-socket.on("connect",()=>{myId=socket.id;$("status").textContent="เชื่อมต่อเซิร์ฟเวอร์แล้ว พร้อมเข้าห้อง"});
-socket.on("connect_error",()=>{$("status").textContent="เชื่อมต่อไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ"});
-$("join").onclick=()=>{socket.emit("joinRoom",{name:$("name").value,code:$("room").value},res=>{if(!res.ok){$("status").textContent=res.error;return}currentRoom=res.room.code;$("status").textContent="เข้าห้อง "+currentRoom+" สำเร็จ"});};
-$("leave").onclick=()=>{socket.emit("leaveRoom");currentRoom=null;$("players").innerHTML="";$("count").textContent="0/4";$("status").textContent="ออกจากห้องแล้ว"};
-socket.on("roomUpdate",room=>{if(!currentRoom)currentRoom=room.code;$("count").textContent=room.players.length+"/4";$("players").innerHTML="";room.players.forEach(p=>{let el=document.createElement("div");el.className="player"+(p.id===myId?" me":"");el.textContent=p.name+(p.id===myId?" (คุณ)":"");$("players").appendChild(el)})});
-function line(t){let d=document.createElement("div");d.textContent=t;$("messages").appendChild(d);$("messages").scrollTop=$("messages").scrollHeight}
-socket.on("notice",line);socket.on("chat",m=>line(m.name+": "+m.message));
-function send(){let v=$("chatInput").value.trim();if(v){socket.emit("chat",v);$("chatInput").value=""}}
-$("send").onclick=send;$("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")send()});
-const c=$("table"),ctx=c.getContext("2d");
-function draw(){
- ctx.clearRect(0,0,c.width,c.height);ctx.fillStyle="#087047";ctx.fillRect(0,0,900,500);
- ctx.strokeStyle="#d5bd86";ctx.lineWidth=4;ctx.strokeRect(35,35,830,430);
- for(const [x,y] of [[35,35],[450,35],[865,35],[35,465],[450,465],[865,465]]){ctx.beginPath();ctx.arc(x,y,19,0,Math.PI*2);ctx.fillStyle="#07110b";ctx.fill()}
- ctx.beginPath();ctx.moveTo(190,35);ctx.lineTo(190,465);ctx.strokeStyle="#d8c79b";ctx.lineWidth=2;ctx.stroke();
- const balls=[[270,250,"#fff"],[550,220,"#e33"],[575,250,"#f4c542"],[550,280,"#2469db"],[600,250,"#171717"]];
- balls.forEach(([x,y,col])=>{ctx.beginPath();ctx.arc(x,y,13,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();ctx.strokeStyle="#ffffff66";ctx.lineWidth=2;ctx.stroke()});
- ctx.fillStyle="#ffffff99";ctx.font="18px system-ui";ctx.fillText("CUE CLUB",390,485);
-}
-draw();
-</script>
-</body></html>
+:root{--gold:#e9bd65;--panel:#19231e;--muted:#aab8ad}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#26392d,#0c120f 65%);font-family:system-ui,sans-serif;color:#f5f5ef;min-height:100vh}header{padding:14px;text-align:center;border-bottom:1px solid #ffffff18}h1{margin:0;color:var(--gold);letter-spacing:5px;font-size:clamp(28px,7vw,42px)}header p{margin:4px;color:var(--muted);font-size:12px}main{width:min(1050px,100%);margin:auto;padding:12px;display:grid;gap:12px}.panel{background:#19231eef;border:1px solid #ffffff18;border-radius:16px;padding:13px;box-shadow:0 12px 35px #0005}.row{display:flex;gap:8px;flex-wrap:wrap}input,button,select{font:inherit;border-radius:10px;padding:11px;border:1px solid #ffffff25}input,select{background:#0d1510;color:white;min-width:0;flex:1}button{background:var(--gold);color:#21190b;font-weight:700;border:0;cursor:pointer}button.secondary{background:#34463a;color:white}button:disabled{opacity:.4}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.toolbar select{flex:0 1 auto}.game{display:grid;gap:12px}canvas{display:block;width:100%;height:auto;aspect-ratio:1.8;background:#075c3c;border:9px solid #5c351d;border-radius:13px;touch-action:none;box-shadow:inset 0 0 18px #0008}.players{display:flex;gap:8px;flex-wrap:wrap}.player{background:#26372c;border-radius:9px;padding:8px 10px;font-size:13px}.player.me{outline:1px solid var(--gold)}#messages{height:110px;overflow:auto;background:#0d1510;border-radius:10px;padding:9px;font-size:13px;color:#dce5dc}.small{font-size:12px;color:var(--muted)}#status{color:var(--muted);font-size:13px;margin-top:8px}.score{color:var(--gold);font-weight:700}.controls{display:grid;gap:8px;grid-template-columns:1fr 1fr}.controls button{min-height:43px}@media(min-width:800px){.game{grid-template-columns:1.65fr 1fr;align-items:start}}
+</style></head><body>
+<header><h1>CUE CLUB</h1><p>ONLINE SNOOKER & POOL CLUB</p></header><main>
+<section class="panel"><h3 style="margin:0 0 9px;color:var(--gold)">เล่นเกม</h3><div class="toolbar"><select id="mode"><option value="pool">พูล 8 ลูก</option><option value="snooker">สนุกเกอร์ (ฝึกซ้อม)</option></select><select id="opponent"><option value="bot">เล่นกับบอท AI</option><option value="practice">ฝึกซ้อมคนเดียว</option></select><button id="newGame">เริ่มเกมใหม่</button></div><div class="row"><span class="score" id="turn">ตาของคุณ</span><span class="small" id="score">ลูกที่ลง: 0</span></div><div class="small" id="hint">แตะค้างแล้วลากจากลูกขาวไปทิศตรงข้ามเพื่อเล็งและกำหนดแรง จากนั้นปล่อยเพื่อแทง</div></section>
+<section class="panel game"><div><canvas id="table" width="900" height="500"></canvas><div class="row" style="margin-top:9px"><button class="secondary" id="aimReset">วางลูกขาวใหม่</button><button class="secondary" id="sound">เสียง: ปิด</button></div></div><div><h3 style="margin:0 0 8px;color:var(--gold)">โต๊ะออนไลน์</h3><div class="row"><input id="name" maxlength="18" placeholder="ชื่อผู้เล่น" value="Player"><input id="room" maxlength="8" placeholder="รหัสห้อง" value="CLUB1"><button id="join">เข้าห้อง</button></div><div id="status">กำลังเชื่อมต่อเซิร์ฟเวอร์...</div><h4>ผู้เล่น <span id="count">0/4</span></h4><div class="players" id="players"></div><h4>แชต</h4><div id="messages"></div><div class="row" style="margin-top:8px"><input id="chatInput" placeholder="พิมพ์ข้อความ..." maxlength="160"><button id="send">ส่ง</button></div><button class="secondary" id="leave" style="margin-top:9px">ออกจากห้อง</button><p class="small">ระบบออนไลน์และห้องแชตยังใช้เซิร์ฟเวอร์เดิม ส่วนโต๊ะเกมตอนนี้เล่นกับบอทหรือฝึกซ้อมได้</p></div></section></main>
+<script src="/socket.io/socket.io.js"></script><script>
+(function(){
+const $=id=>document.getElementById(id),c=$("table"),ctx=c.getContext("2d");let balls=[],drag=null,anim=false,turn=0,potted=0,gameOver=false,soundOn=false,mode="pool",opponent="bot",lastShot=0;
+const pockets=[[35,35],[450,30],[865,35],[35,465],[450,470],[865,465]],R=12, bounds={l:48,r:852,t:48,b:452};
+const colors={1:"#f4d03f",2:"#2874d0",3:"#d93636",4:"#7d3c98",5:"#e67e22",6:"#239b56",7:"#7b241c",8:"#171717",9:"#f4d03f",10:"#2874d0",11:"#d93636",12:"#7d3c98",13:"#e67e22",14:"#239b56",15:"#7b241c"};
+function ball(x,y,n,white){return{x,y,vx:0,vy:0,n,white:!!white,alive:true}}
+function rack(){balls=[ball(260,250,0,true)];if(mode==="pool"){let n=1;for(let row=0;row<5;row++)for(let col=0;col<=row;col++){balls.push(ball(570+row*23,250-row*13+col*26,n++));}}else{for(let i=0;i<10;i++)balls.push(ball(540+(i%5)*22,205+Math.floor(i/5)*24,1));for(let i=0;i<6;i++)balls.push(ball(650+(i%3)*24,215+Math.floor(i/3)*28,[2,3,4,5,6,7][i]));balls.push(ball(260,250,0,true));}potted=0;turn=0;gameOver=false;$("turn").textContent="ตาของคุณ";$("score").textContent="ลูกที่ลง: 0";$("hint").textContent="แตะค้างแล้วลากจากลูกขาวไปทิศตรงข้ามเพื่อเล็งและกำหนดแรง จากนั้นปล่อยเพื่อแทง";draw()}
+function cue(){return balls.find(b=>b.white&&b.alive)}
+function draw(){ctx.clearRect(0,0,900,500);let g=ctx.createLinearGradient(0,0,0,500);g.addColorStop(0,"#08764b");g.addColorStop(1,"#045332");ctx.fillStyle=g;ctx.fillRect(0,0,900,500);ctx.strokeStyle="#d9c99e";ctx.lineWidth=3;ctx.strokeRect(35,35,830,430);ctx.beginPath();ctx.moveTo(190,35);ctx.lineTo(190,465);ctx.stroke();ctx.beginPath();ctx.arc(190,250,65,0,Math.PI*2);ctx.stroke();pockets.forEach(([x,y])=>{ctx.beginPath();ctx.arc(x,y,20,0,Math.PI*2);ctx.fillStyle="#080b09";ctx.fill();ctx.strokeStyle="#91633b";ctx.lineWidth=4;ctx.stroke()});balls.filter(b=>b.alive).forEach(b=>{ctx.beginPath();ctx.arc(b.x,b.y,R,0,Math.PI*2);ctx.fillStyle=b.white?"#fff":(colors[b.n]||"#fff");ctx.fill();ctx.strokeStyle="#ffffff99";ctx.lineWidth=2;ctx.stroke();if(!b.white){ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill();ctx.fillStyle="#111";ctx.font="bold 8px sans-serif";ctx.textAlign="center";ctx.fillText(String(b.n),b.x,b.y+3)}});if(drag&&drag.power>0){let b=cue();if(b){let dx=b.x-drag.x,dy=b.y-drag.y,L=Math.hypot(dx,dy)||1;ctx.beginPath();ctx.moveTo(b.x,b.y);ctx.lineTo(b.x+dx/L*160,b.y+dy/L*160);ctx.strokeStyle="#fff9";ctx.setLineDash([7,7]);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#fff";ctx.fillText("แรง "+Math.round(Math.min(100,drag.power*2)),b.x+20,b.y-25)}}}
+function moving(){return balls.some(b=>b.alive&&(Math.abs(b.vx)+Math.abs(b.vy)>.12))}
+function physics(){let changed=false;for(let b of balls){if(!b.alive)continue;b.x+=b.vx;b.y+=b.vy;b.vx*=.986;b.vy*=.986;if(Math.abs(b.vx)+Math.abs(b.vy)<.09)b.vx=b.vy=0;if(b.x<bounds.l+R){b.x=bounds.l+R;b.vx=Math.abs(b.vx)*.85}if(b.x>bounds.r-R){b.x=bounds.r-R;b.vx=-Math.abs(b.vx)*.85}if(b.y<bounds.t+R){b.y=bounds.t+R;b.vy=Math.abs(b.vy)*.85}if(b.y>bounds.b-R){b.y=bounds.b-R;b.vy=-Math.abs(b.vy)*.85}for(let [px,py] of pockets){if(Math.hypot(b.x-px,b.y-py)<22){if(!b.white){b.alive=false;potted++;$("score").textContent="ลูกที่ลง: "+potted}else{b.x=260;b.y=250;b.vx=b.vy=0}changed=true;break}}}
+let live=balls.filter(b=>b.alive);for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){let a=live[i],b=live[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>0&&d<2*R){let nx=dx/d,ny=dy/d,over=2*R-d;a.x-=nx*over/2;a.y-=ny*over/2;b.x+=nx*over/2;b.y+=ny*over/2;let rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(rel>0){a.vx-=rel*nx;a.vy-=rel*ny;b.vx+=rel*nx;b.vy+=rel*ny}changed=true}}return changed}
+function frame(){if(moving()){physics();draw();requestAnimationFrame(frame)}else{anim=false;draw();if(turn===1&&opponent==="bot"&&!gameOver)setTimeout(botShot,700)}}
+function shoot(dx,dy,power){let b=cue();if(!b||moving()||gameOver)return;let len=Math.hypot(dx,dy)||1,s=Math.min(18,Math.max(2,power*.18));b.vx=dx/len*s;b.vy=dy/len*s;turn=1-turn;$("turn").textContent=turn===0?"تาของคุณ":"บอทกำลังเล่น";anim=true;requestAnimationFrame(frame)}
+function botShot(){if(gameOver||turn!==1)return;let white=cue(),targets=balls.filter(b=>b.alive&&!b.white);if(!white||!targets.length)return;targets.sort((a,b)=>Math.hypot(a.x-white.x,a.y-white.y)-Math.hypot(b.x-white.x,b.y-white.y));let t=targets[0],dx=t.x-white.x+(Math.random()-.5)*35,dy=t.y-white.y+(Math.random()-.5)*35;shoot(dx,dy,65+Math.random()*25)}
+function pos(e){let r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*900/r.width,y:(e.clientY-r.top)*500/r.height}}
+c.addEventListener("pointerdown",e=>{if(moving()||turn!==0||gameOver)return;let p=pos(e),b=cue();if(!b)return;drag={x:p.x,y:p.y,power:0};c.setPointerCapture(e.pointerId)});
+c.addEventListener("pointermove",e=>{if(!drag)return;let p=pos(e),b=cue();drag.x=p.x;drag.y=p.y;drag.power=Math.min(100,Math.hypot(p.x-b.x,p.y-b.y));draw()});
+c.addEventListener("pointerup",e=>{if(!drag)return;let b=cue(),dx=b.x-drag.x,dy=b.y-drag.y,p=drag.power;drag=null;if(p>8)shoot(dx,dy,p);else draw()});
+$("newGame").onclick=()=>{mode=$("mode").value;opponent=$("opponent").value;rack()};$("aimReset").onclick=()=>{let b=cue();if(b&&!moving()){b.x=260;b.y=250;b.vx=b.vy=0;draw()}};$("sound").onclick=()=>{soundOn=!soundOn;$("sound").textContent="เสียง: "+(soundOn?"เปิด":"ปิด")};rack();
+const socket=typeof io==="function"?io():null;let currentRoom=null,myId=null;
+if(socket){socket.on("connect",()=>{myId=socket.id;$("status").textContent="เชื่อมต่อเซิร์ฟเวอร์แล้ว พร้อมเข้าห้อง"});socket.on("connect_error",()=>$("status").textContent="เชื่อมต่อไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ");$("join").onclick=()=>socket.emit("joinRoom",{name:$("name").value,code:$("room").value},res=>{if(!res.ok){$("status").textContent=res.error;return}currentRoom=res.room.code;$("status").textContent="เข้าห้อง "+currentRoom+" สำเร็จ"});$("leave").onclick=()=>{socket.emit("leaveRoom");currentRoom=null;$("players").innerHTML="";$("count").textContent="0/4";$("status").textContent="ออกจากห้องแล้ว"};socket.on("roomUpdate",room=>{if(!currentRoom)currentRoom=room.code;$("count").textContent=room.players.length+"/4";$("players").innerHTML="";room.players.forEach(p=>{let el=document.createElement("div");el.className="player"+(p.id===myId?" me":"");el.textContent=p.name+(p.id===myId?" (คุณ)":"");$("players").appendChild(el)})});function line(t){let d=document.createElement("div");d.textContent=t;$("messages").appendChild(d);$("messages").scrollTop=$("messages").scrollHeight}socket.on("notice",line);socket.on("chat",m=>line(m.name+": "+m.message));function send(){let v=$("chatInput").value.trim();if(v){socket.emit("chat",v);$("chatInput").value=""}}$("send").onclick=send;$("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")send()})}else{$("status").textContent="โหมดเล่นคนเดียวพร้อมใช้งาน"}
+})();
+</script></body></html>
