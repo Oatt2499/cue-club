@@ -98,7 +98,7 @@ for(const [i,[x,z]] of [[-35,-18],[-34,18],[35,18],[34,-18],[-6,-24],[6,24],[-18
 const player={yaw:0,pitch:0,hp:100,mag:30,reserve:120,kills:0};let active=false,keys={},bots=[],last=0,shooting=false;
 const botMat=mat(0x9d342c),botDark=mat(0x29333b);
 function soldierModel(team='blue'){
- const g=new THREE.Group(),uniform=mat(team==='red'?0x713b35:0x344b59,.9),armor=mat(0x252f35,.8),skin=mat(0xb98769),helmet=mat(team==='red'?0x49332e:0x273a45,.7),black=mat(0x11191e,.5);
+ const g=new THREE.Group(),uniform=mat(team==='red'?0x713b35:team==='free'?0x7b6840:0x344b59,.9),armor=mat(0x252f35,.8),skin=mat(0xb98769),helmet=mat(team==='red'?0x49332e:team==='free'?0x5b4a2d:0x273a45,.7),black=mat(0x11191e,.5);
  const part=(geo,material,x,y,z,rx=0,ry=0,rz=0)=>{const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=true;m.receiveShadow=true;g.add(m);return m};
  part(new THREE.CapsuleGeometry(.31,.68,4,8),uniform,0,1.05,0);
  part(new THREE.BoxGeometry(.55,.55,.28),armor,0,1.17,-.015);
