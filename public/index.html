@@ -95,6 +95,33 @@ function draw(){
  }
  renderer.render(scene,threeCamera);
 }
+function say(message){
+ const el=$('toast');if(!el)return;el.textContent=String(message);el.classList.add('show');
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2200);
+}
+function updateHud(){
+ $('turnYou').textContent=turn==='you'?'YOUR TURN':'WAITING';
+ $('turnOpp').textContent=turn==='bot'?'BOT TURN':'WAITING';
+ $('hint').textContent=mode==='practice'?'ฝึกซ้อม · ลากจากลูกขาวเพื่อเล็ง แล้วลากปุ่มยิง':'ลากจากลูกขาวเพื่อเล็ง แล้วลากปุ่มยิง';
+}
+function rack(){
+ balls.length=0;moving=false;gameOver=false;ballInHand=false;shotPocketed=false;firstHit=null;shotCount=0;turn='you';group=null;
+ balls.push({n:0,type:'cue',x:265,y:280,r:R,alive:true,vx:0,vy:0});
+ const order=[1,9,2,10,8,3,11,4,12,5,13,6,14,7,15];
+ let k=0;
+ for(let row=0;row<5;row++)for(let col=0;col<=row;col++){
+  const n=order[k++],x=690+row*22.5,y=280+(col-row/2)*26;
+  balls.push({n,type:n===8?'eight':n<=7?'solid':'stripe',x,y,r:R,alive:true,vx:0,vy:0});
+ }
+ draw();updateHud();
+}
+function start(nextMode){
+ mode=nextMode;cameraAdjust=false;cameraMode='fps';$('cameraBtn').textContent='FPS';
+ $('home').style.display='none';$('game').style.display='flex';
+ $('oppName').textContent=mode==='bot'?'CLUB BOT':mode==='practice'?'PRACTICE':'WAITING PLAYER';
+ $('oppType').textContent=mode==='bot'?'LEVEL PRO':mode==='practice'?'FREE PLAY':'ONLINE ROOM';
+ rack();setCameraPreset();resizeCanvas();
+}
 function nearestBall(x,y){return balls.find(b=>b.alive&&Math.hypot(b.x-x,b.y-y)<b.r+10)}
 function point(e){
  const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;
