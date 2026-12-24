@@ -136,7 +136,7 @@ io.on('connection', socket => {
     if(Number.isFinite(data.pitch))p.pitch=Math.max(-1.15,Math.min(1.15,data.pitch));
     p.lastMoveAt=now;
     if(room.mode==='bomb'&&room.bomb?.defusingBy===socket.id&&Math.hypot(p.x-room.bomb.site.x,p.z-room.bomb.site.z)>4.5){room.bomb.defusingBy=null;clearTimeout(room.defuseTimer);io.to(room.id).emit('bomb:state',{bomb:room.bomb,seconds:Math.max(0,Math.ceil((35000-(Date.now()-room.bomb.plantedAt))/1000))});}
-    socket.to(room.id).volatile.emit('player:state', { id:socket.id, team:p.team, x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch });
+    socket.to(room.id).volatile.emit('player:state', { id:socket.id, name:p.name, team:p.team, x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch });
   });
   socket.on('bomb:plant',ack=>{
     const room=rooms.get(socket.data.roomId),p=room?.players.get(socket.id);
