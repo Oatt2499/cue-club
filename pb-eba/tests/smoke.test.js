@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const net = require('node:net');
+const path = require('node:path');
 const { io } = require('socket.io-client');
 
 function freePort() {
