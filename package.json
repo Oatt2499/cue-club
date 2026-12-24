@@ -1,0 +1,17 @@
+{
+  "name": "cue-club",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CUE CLUB online browser billiards starter",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}
