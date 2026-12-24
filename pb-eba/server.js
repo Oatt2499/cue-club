@@ -125,7 +125,7 @@ io.on('connection', socket => {
     if(Number.isFinite(data.yaw))p.yaw=data.yaw;
     if(Number.isFinite(data.pitch))p.pitch=Math.max(-1.15,Math.min(1.15,data.pitch));
     p.lastMoveAt=now;
-    socket.to(room.id).volatile.emit('player:state', { id:socket.id, x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch });
+    socket.to(room.id).volatile.emit('player:state', { id:socket.id, team:p.team, x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch });
   });
   socket.on('player:reload', ack => {
     const room=rooms.get(socket.data.roomId),p=room?.players.get(socket.id);
