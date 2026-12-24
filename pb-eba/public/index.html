@@ -86,7 +86,7 @@ const colliders=[],occluders=[];
 function block(x,y,z,sx,sy,sz,color){const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);occluders.push(m);colliders.push({x,z,hx:sx/2+.48,hz:sz/2+.48});return m}
 function container(x,z,color){block(x,1.5,z,12,3,3,color);for(let i=-5;i<=5;i++){const rib=new THREE.Mesh(new THREE.BoxGeometry(.11,2.85,.12),mat(0x202d31));rib.position.set(x+i*1.08,1.5,z-1.56);scene.add(rib)}block(x,3.08,z,12.2,.16,3.15,0x28373b)}
 function sandbags(x,z,count,axis=0){for(let i=0;i<count;i++){const b=new THREE.Mesh(new THREE.BoxGeometry(axis?1.05:.8,.48,axis?.8:1.05),mat(0x9a8b68));b.position.set(x+(axis?i*.86:0),.28,z+(axis?0:i*.86));b.castShadow=true;b.receiveShadow=true;scene.add(b);occluders.push(b)}colliders.push({x:x+(axis?count*.43:0),z:z+(axis?0:count*.43),hx:axis?count*.43+.5:.55,hz:axis?.55:count*.43+.5})}
-for(let i=-5;i<=5;i++){block(i*8,2,-28,5,4,1,0x64717a);block(i*8,2,28,5,4,1,0x64717a);block(-42,2,i*8,1,4,5,0x64717a);block(42,2,i*8,1,4,5,0x64717a)}
+for(let i=-5;i<=5;i++){block(i*8,2,-28,8,4,1,0x64717a);block(i*8,2,28,8,4,1,0x64717a);block(-42,2,i*8,1,4,8,0x64717a);block(42,2,i*8,1,4,8,0x64717a)}
 // Industrial outpost: cargo containers, guard structures and staggered cover.
 container(-23,-13,0x526b70);container(23,13,0x765d43);
 block(-30,2,4,9,4,8,0x59666b);block(-30,4.08,4,9.4,.18,8.4,0x28373b);
