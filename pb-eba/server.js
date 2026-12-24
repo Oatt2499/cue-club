@@ -65,11 +65,12 @@ function leaveRoom(socket) {
   socket.data.roomId = null;
   if (!room) return;
   room.players.delete(socket.id);
+  if(room.bomb?.defusingBy===socket.id){room.bomb.defusingBy=null;clearTimeout(room.defuseTimer);io.to(id).emit('bomb:state',{bomb:room.bomb,seconds:Math.max(0,Math.ceil((35000-(Date.now()-room.bomb.plantedAt))/1000))});}
   if (!room.players.size) { clearTimeout(room.matchTimer); clearTimeout(room.resetTimer); rooms.delete(id); }
   else {
     if (room.hostId === socket.id) { room.hostId = room.players.keys().next().value; const nextHost=room.players.get(room.hostId); if(nextHost)nextHost.ready=true; }
     io.to(id).emit('room:state', { room: roomSummary(room), players: [...room.players.values()], hostId: room.hostId });
-    if(room.status==='playing'&&room.players.size<2)finishMatch(room,'opponent_left');
+    if(room.status==='playing'&&room.players.size<2){const survivor=[...room.players.values()][0];const forced=room.mode==='ffa'?survivor?.name:(survivor?.team==='red'?'ทีมแดง':'ทีมฟ้า');finishMatch(room,'opponent_left',forced||'ไม่มีผู้ชนะ');}
   }
   io.emit('rooms:list', [...rooms.values()].filter(r => !r.private && r.status === 'waiting').map(roomSummary));
 }
@@ -195,6 +196,7 @@ io.on('connection', socket => {
       target.hp = Math.max(0, target.hp - weapon.damage);
       if (target.hp === 0) {
         shooter.kills++; target.deaths++;
+        if(room.bomb?.defusingBy===target.id){room.bomb.defusingBy=null;clearTimeout(room.defuseTimer);io.to(room.id).emit('bomb:state',{bomb:room.bomb,seconds:Math.max(0,Math.ceil((35000-(Date.now()-room.bomb.plantedAt))/1000))});}
         if(room.mode==='tdm') room.score[shooter.team]=(room.score[shooter.team]||0)+1;
         else room.score.red=playersScore(room);
         io.to(room.id).emit('match:score',{score:room.score,mode:room.mode,players:[...room.players.values()]});
