@@ -24,6 +24,7 @@ const server = http.createServer((req, res) => {
 const io = new Server(server, { cors: { origin: true, methods: ['GET','POST'] }, transports: ['websocket','polling'] });
 const rooms = new Map();
 const MAX_PLAYERS = 4;
+const WEAPONS={rifle:{mag:30,reserve:120,damage:34,rate:110},smg:{mag:40,reserve:160,damage:20,rate:75},sniper:{mag:5,reserve:30,damage:100,rate:850}};
 const THREE_CLAMP = (v,min,max)=>Math.max(min,Math.min(max,v));
 const ARENA_BLOCKS=[[-23,-13,6,1.5],[23,13,6,1.5],[-30,4,4.5,4],[30,-4,4.5,4],[-12,-12,2.5,1.5],[12,-14,2.5,1.5],[-17,10,2.5,1.5],[16,12,2.5,1.5],[0,-20,2.5,1.5],[0,18,2.5,1.5],[-8,-3,1,1],[8,4,1,1],[-28,20,1,1],[28,-20,1,1],[-2.85,3,2.65,.55],[6.15,-4,2.65,.55],[-25,9.72,.55,2.22],[22,-6.28,.55,2.22],[-35,-18,.55,.55],[-34,18,.55,.55],[35,18,.55,.55],[34,-18,.55,.55],[-6,-24,.55,.55],[6,24,.55,.55],[-18,22,.55,.55],[18,-22,.55,.55],[-36,0,.55,.55],[36,0,.55,.55],[-4,12,.55,.55],[4,-12,.55,.55],[-40,-28,4,.5],[-40,28,4,.5],[-32,-28,4,.5],[-32,28,4,.5],[-24,-28,4,.5],[-24,28,4,.5],[-16,-28,4,.5],[-16,28,4,.5],[-8,-28,4,.5],[-8,28,4,.5],[0,-28,4,.5],[0,28,4,.5],[8,-28,4,.5],[8,28,4,.5],[16,-28,4,.5],[16,28,4,.5],[24,-28,4,.5],[24,28,4,.5],[32,-28,4,.5],[32,28,4,.5],[40,-28,4,.5],[40,28,4,.5]];
 function shotBlocked(x1,z1,x2,z2){
@@ -51,7 +52,7 @@ function finishMatch(room, reason='time') {
   else {const red=room.score.red||0,blue=room.score.blue||0;winner=red===blue?'เสมอ':(red>blue?'ทีมแดง':'ทีมฟ้า');}
   io.to(room.id).emit('match:end',{reason,winner,score:room.score,players});
   clearTimeout(room.resetTimer);
-  room.resetTimer=setTimeout(()=>{if(!rooms.has(room.id)||room.status!=='finished')return;room.status='waiting';for(const p of room.players.values()){p.hp=100;p.ammo=30;p.reserve=120;p.reloading=false;p.ready=p.id===room.hostId;p.kills=0;p.deaths=0;}io.to(room.id).emit('room:state',{room:roomSummary(room),players:[...room.players.values()],hostId:room.hostId});io.emit('rooms:list',[...rooms.values()].filter(r=>!r.private&&r.status==='waiting').map(roomSummary));},8000);
+  room.resetTimer=setTimeout(()=>{if(!rooms.has(room.id)||room.status!=='finished')return;room.status='waiting';for(const p of room.players.values()){p.hp=100;p.weapon='rifle';p.ammo=30;p.reserve=120;p.reloading=false;p.ready=p.id===room.hostId;p.kills=0;p.deaths=0;}io.to(room.id).emit('room:state',{room:roomSummary(room),players:[...room.players.values()],hostId:room.hostId});io.emit('rooms:list',[...rooms.values()].filter(r=>!r.private&&r.status==='waiting').map(roomSummary));},8000);
   io.emit('rooms:list',[...rooms.values()].filter(r=>!r.private&&r.status==='waiting').map(roomSummary));
 }
 
@@ -114,7 +115,7 @@ io.on('connection', socket => {
     if (room.players.size < 2) return typeof ack === 'function' && ack({ok:false,error:'ต้องมีผู้เล่นอย่างน้อย 2 คน'});
     if ([...room.players.values()].some(p=>p.id!==room.hostId&&!p.ready)) return typeof ack === 'function' && ack({ok:false,error:'รอผู้เล่นทุกคนกดพร้อมก่อน'});
     room.status = 'playing'; room.startedAt = Date.now(); room.score={red:0,blue:0};
-    const teamSpawns={red:0,blue:0,free:0}; for (const p of room.players.values()) { p.hp=100; p.kills=0; p.deaths=0; p.ammo=30; p.reserve=120; p.reloading=false; const side=teamSpawns[p.team]||0; teamSpawns[p.team]=side+1; p.x=(side%2?8:-8); p.y=0; p.z=p.team==='blue'?-12:(p.team==='red'?12:(side<2?12:-12)); p.yaw=p.z>0?0:Math.PI; p.lastMoveAt=Date.now(); }
+    const teamSpawns={red:0,blue:0,free:0}; for (const p of room.players.values()) { p.hp=100; p.kills=0; p.deaths=0; p.weapon='rifle'; p.ammo=30; p.reserve=120; p.reloading=false; const side=teamSpawns[p.team]||0; teamSpawns[p.team]=side+1; p.x=(side%2?8:-8); p.y=0; p.z=p.team==='blue'?-12:(p.team==='red'?12:(side<2?12:-12)); p.yaw=p.z>0?0:Math.PI; p.lastMoveAt=Date.now(); }
     io.to(room.id).emit('match:started', { room:roomSummary(room), players:[...room.players.values()], score:room.score, endsAt:room.startedAt+300000 });
     room.matchTimer=setTimeout(()=>finishMatch(room,'time'),300000);
     if (typeof ack === 'function') ack({ok:true});
@@ -134,11 +135,18 @@ io.on('connection', socket => {
     p.lastMoveAt=now;
     socket.to(room.id).volatile.emit('player:state', { id:socket.id, team:p.team, x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch });
   });
+  socket.on('player:weapon', weapon => {
+    const room=rooms.get(socket.data.roomId),p=room?.players.get(socket.id),spec=WEAPONS[weapon];
+    if(!p||p.hp<=0||room.status!=='playing'||!spec||p.reloading)return;
+    p.weapon=weapon;p.ammo=spec.mag;p.reserve=spec.reserve;
+    io.to(room.id).emit('player:ammo',{id:p.id,weapon:p.weapon,ammo:p.ammo,reserve:p.reserve});
+  });
   socket.on('player:reload', ack => {
     const room=rooms.get(socket.data.roomId),p=room?.players.get(socket.id);
-    if(!p||p.hp<=0||room.status!=='playing'||p.reloading||p.ammo>=30||p.reserve<=0)return typeof ack==='function'&&ack({ok:false});
+    const spec=WEAPONS[p?.weapon]||WEAPONS.rifle;
+    if(!p||p.hp<=0||room.status!=='playing'||p.reloading||p.ammo>=spec.mag||p.reserve<=0)return typeof ack==='function'&&ack({ok:false});
     p.reloading=true;
-    setTimeout(()=>{const current=rooms.get(room.id),player=current?.players.get(socket.id);if(!player||current.status!=='playing')return;const amount=Math.min(30-player.ammo,player.reserve);player.ammo+=amount;player.reserve-=amount;player.reloading=false;io.to(room.id).emit('player:ammo',{id:player.id,ammo:player.ammo,reserve:player.reserve});},1400);
+    setTimeout(()=>{const current=rooms.get(room.id),player=current?.players.get(socket.id);if(!player||current.status!=='playing')return;const currentSpec=WEAPONS[player.weapon]||WEAPONS.rifle;const amount=Math.min(currentSpec.mag-player.ammo,player.reserve);player.ammo+=amount;player.reserve-=amount;player.reloading=false;io.to(room.id).emit('player:ammo',{id:player.id,weapon:player.weapon,ammo:player.ammo,reserve:player.reserve});},1400);
     if(typeof ack==='function')ack({ok:true});
   });
   socket.on('player:fire', () => {
@@ -146,9 +154,10 @@ io.on('connection', socket => {
     const shooter = room?.players.get(socket.id);
     if (!room || room.status !== 'playing' || !shooter || shooter.hp <= 0 || shooter.reloading || shooter.ammo <= 0) return;
     const now = Date.now();
-    if (now - (shooter.lastShotAt || 0) < 95) return;
+    const weapon=WEAPONS[shooter.weapon]||WEAPONS.rifle;
+    if (now - (shooter.lastShotAt || 0) < weapon.rate) return;
     shooter.lastShotAt = now; shooter.ammo--;
-    io.to(room.id).emit('player:ammo',{id:shooter.id,ammo:shooter.ammo,reserve:shooter.reserve});
+    io.to(room.id).emit('player:ammo',{id:shooter.id,weapon:shooter.weapon,ammo:shooter.ammo,reserve:shooter.reserve});
     const yaw=shooter.yaw||0,pitch=shooter.pitch||0;
     const dir={x:Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)};
     let target=null,best=24;
@@ -164,7 +173,7 @@ io.on('connection', socket => {
     }
     io.to(room.id).emit('player:fire', { id:socket.id, direction:{yaw,pitch}, at:now });
     if (target) {
-      target.hp = Math.max(0, target.hp - 34);
+      target.hp = Math.max(0, target.hp - weapon.damage);
       if (target.hp === 0) {
         shooter.kills++; target.deaths++;
         if(room.mode==='tdm') room.score[shooter.team]=(room.score[shooter.team]||0)+1;
@@ -175,8 +184,8 @@ io.on('connection', socket => {
         setTimeout(() => {
           const current = rooms.get(room.id), p = current?.players.get(target.id);
           if (!p || current.status !== 'playing') return;
-          p.hp=100; p.ammo=30; p.reserve=120; let spawn; do { spawn={x:(Math.random()-.5)*48,z:(Math.random()-.5)*48}; } while(ARENA_BLOCKS.some(([x,z,hx,hz])=>Math.abs(spawn.x-x)<hx+1&&Math.abs(spawn.z-z)<hz+1)); p.x=spawn.x; p.z=spawn.z; p.yaw=p.z>0?Math.PI:0; p.lastMoveAt=Date.now();
-          io.to(room.id).emit('player:respawn', { id:p.id, x:p.x, y:p.y, z:p.z, yaw:p.yaw, hp:p.hp });io.to(room.id).emit('player:ammo',{id:p.id,ammo:p.ammo,reserve:p.reserve});
+          p.hp=100; const spec=WEAPONS[p.weapon]||WEAPONS.rifle;p.ammo=spec.mag;p.reserve=spec.reserve; let spawn; do { spawn={x:(Math.random()-.5)*48,z:(Math.random()-.5)*48}; } while(ARENA_BLOCKS.some(([x,z,hx,hz])=>Math.abs(spawn.x-x)<hx+1&&Math.abs(spawn.z-z)<hz+1)); p.x=spawn.x; p.z=spawn.z; p.yaw=p.z>0?Math.PI:0; p.lastMoveAt=Date.now();
+          io.to(room.id).emit('player:respawn', { id:p.id, x:p.x, y:p.y, z:p.z, yaw:p.yaw, hp:p.hp });io.to(room.id).emit('player:ammo',{id:p.id,weapon:p.weapon,ammo:p.ammo,reserve:p.reserve});
         }, 2500);
       }
       io.to(room.id).emit('match:hit', { shooterId:shooter.id, targetId:target.id, hp:target.hp, killed:target.hp===0 });
