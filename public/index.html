@@ -11,7 +11,7 @@
 <div class="controls"><div class="control-group"><button class="iconbtn" id="backBtn">⌂</button><button class="iconbtn" id="resetBtn">↻</button><button class="iconbtn" id="cameraBtn">FPS</button><button class="iconbtn" id="camMoveBtn">ปรับกล้อง</button></div><div class="control-group"><button class="iconbtn primary" id="shootBtn">ลากเพื่อยิง</button></div></div></section>
 <div class="menu" id="menu"><button id="menuHome">กลับหน้าหลัก</button><button id="menuReset">เริ่มเกมใหม่</button><button id="menuRules">กติกา 8 Ball</button></div>
 <div class="modal" id="modal"><div class="modal-card" id="modalContent"></div></div></main></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r160/three.min.js"></script><script src="/socket.io/socket.io.js"></script><script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script><script src="/socket.io/socket.io.js"></script><script>
 (()=>{const $=id=>document.getElementById(id),canvas=$('table');const W=1000,H=560,balls=[],pockets=[[38,38],[500,26],[962,38],[38,522],[500,534],[962,522]],R=12.5;let mode='bot',cameraMode='fps',cameraAdjust=false,cameraDrag=null,aim=0,power=55,drag=null,moving=false,turn='you',group=null,shotCount=0,socket=null,roomCode='',myId='',aimAssist=true,gameOver=false,ballInHand=false,shotPocketed=false,firstHit=null,toastTimer;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const THREE=window.THREE;
