@@ -121,7 +121,7 @@ io.on('connection', socket => {
   });
   socket.on('player:state', data => {
     const room = rooms.get(socket.data.roomId); const p = room?.players.get(socket.id);
-    if (!p || room.status !== 'playing' || !data) return;
+    if (!p || p.hp<=0 || room.status !== 'playing' || !data) return;
     const now=Date.now(), elapsed=Math.max(.05,Math.min(.5,(now-(p.lastMoveAt||now-50))/1000));
     const nx=Number.isFinite(data.x)?data.x:p.x, nz=Number.isFinite(data.z)?data.z:p.z;
     const dx=nx-p.x,dz=nz-p.z,dist=Math.hypot(dx,dz),maxStep=8*elapsed+.18;
@@ -135,7 +135,7 @@ io.on('connection', socket => {
   });
   socket.on('player:reload', ack => {
     const room=rooms.get(socket.data.roomId),p=room?.players.get(socket.id);
-    if(!p||room.status!=='playing'||p.reloading||p.ammo>=30||p.reserve<=0)return typeof ack==='function'&&ack({ok:false});
+    if(!p||p.hp<=0||room.status!=='playing'||p.reloading||p.ammo>=30||p.reserve<=0)return typeof ack==='function'&&ack({ok:false});
     p.reloading=true;
     setTimeout(()=>{const current=rooms.get(room.id),player=current?.players.get(socket.id);if(!player||current.status!=='playing')return;const amount=Math.min(30-player.ammo,player.reserve);player.ammo+=amount;player.reserve-=amount;player.reloading=false;io.to(room.id).emit('player:ammo',{id:player.id,ammo:player.ammo,reserve:player.reserve});},1400);
     if(typeof ack==='function')ack({ok:true});
@@ -175,7 +175,7 @@ io.on('connection', socket => {
           const current = rooms.get(room.id), p = current?.players.get(target.id);
           if (!p || current.status !== 'playing') return;
           p.hp=100; p.ammo=30; p.reserve=120; let spawn; do { spawn={x:(Math.random()-.5)*48,z:(Math.random()-.5)*48}; } while(ARENA_BLOCKS.some(([x,z,hx,hz])=>Math.abs(spawn.x-x)<hx+1&&Math.abs(spawn.z-z)<hz+1)); p.x=spawn.x; p.z=spawn.z; p.yaw=p.z>0?Math.PI:0; p.lastMoveAt=Date.now();
-          io.to(room.id).emit('player:respawn', { id:p.id, x:p.x, y:p.y, z:p.z, hp:p.hp });
+          io.to(room.id).emit('player:respawn', { id:p.id, x:p.x, y:p.y, z:p.z, yaw:p.yaw, hp:p.hp });io.to(room.id).emit('player:ammo',{id:p.id,ammo:p.ammo,reserve:p.reserve});
         }, 2500);
       }
       io.to(room.id).emit('match:hit', { shooterId:shooter.id, targetId:target.id, hp:target.hp, killed:target.hp===0 });
