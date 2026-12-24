@@ -157,8 +157,7 @@ for(const side of [-1,1]){
  part(girl,new THREE.SphereGeometry(.073,12,10),eyeMat,[side*.16,1.75,-.37]);
  const sleeve=part(girl,new THREE.CapsuleGeometry(.105,.38,4,8),dressMat,[side*.34,1.02,-.01],[0,0,side*-.8]);
  part(girl,new THREE.SphereGeometry(.105,12,10),skinMat,[side*.47,.79,-.04]);
- const leg=part(girl,new THREE.CapsuleGeometry(.095,.43,4,8),skinMat,[side*.16,.19,0]);
- part(girl,new THREE.BoxGeometry(.2,.12,.34),hairMat,[side*.16,-.055,-.09]);
+ // Articulated leg pivots below drive the visible walk cycle.
 }
 part(girl,new THREE.BoxGeometry(.2,.06,.1),trimMat,[0,1.34,-.36]);
 const leftLegPivot=new THREE.Group(),rightLegPivot=new THREE.Group();
