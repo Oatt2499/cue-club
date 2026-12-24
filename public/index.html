@@ -101,9 +101,19 @@ function point(e){
  raycaster.setFromCamera(pointer,threeCamera);const hit=new THREE.Vector3();raycaster.ray.intersectPlane(playPlane,hit);
  return{x:hit.x*100+500,y:hit.z*100+280};
 }
-canvas.addEventListener('pointerdown',e=>{if(cameraAdjust){cameraDrag={x:e.clientX,y:e.clientY,theta:camTheta,phi:camPhi};renderer.domElement.setPointerCapture(e.pointerId);return}if(moving||gameOver||turn!=='you')return;let p=point(e),cue=balls[0];if(ballInHand){cue.x=clamp(p.x,75,925);cue.y=clamp(p.y,75,485);ballInHand=false;draw();return}if(cue&&Math.hypot(p.x-cue.x,p.y-cue.y)<90){drag={x:p.x,y:p.y};canvas.setPointerCapture(e.pointerId)}else{aim=Math.atan2(p.y-cue.y,p.x-cue.x);draw()}});
-canvas.addEventListener('pointermove',e=>{if(cameraDrag){camTheta=cameraDrag.theta-(e.clientX-cameraDrag.x)*.008;camPhi=clamp(cameraDrag.phi-(e.clientY-cameraDrag.y)*.006,.12,1.52);updateCamera();draw();return}if(!drag)return;let p=point(e),cue=balls[0];aim=Math.atan2(cue.y-p.y,cue.x-p.x);let dist=Math.hypot(p.x-drag.x,p.y-drag.y);power=clamp(Math.round(25+dist*.55),8,100);draw()});
-canvas.addEventListener('pointerup',()=>{if(cameraDrag){cameraDrag=null;return}if(drag){drag=null;shoot()}});canvas.addEventListener('wheel',e=>{e.preventDefault();camDistance=clamp(camDistance+e.deltaY*.008,5.2,13);updateCamera();draw()},{passive:false});
+const camPointers=new Map();let pinchStart=null;
+canvas.addEventListener('pointerdown',e=>{
+ if(cameraAdjust){camPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});renderer.domElement.setPointerCapture(e.pointerId);if(camPointers.size===2){const p=[...camPointers.values()];pinchStart={distance:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),zoom:camDistance};cameraDrag=null}else cameraDrag={x:e.clientX,y:e.clientY,theta:camTheta,phi:camPhi};return}
+ if(moving||gameOver||turn!=='you')return;let p=point(e),cue=balls[0];if(ballInHand){cue.x=clamp(p.x,75,925);cue.y=clamp(p.y,75,485);ballInHand=false;draw();return}if(cue&&Math.hypot(p.x-cue.x,p.y-cue.y)<90){drag={x:p.x,y:p.y};renderer.domElement.setPointerCapture(e.pointerId)}else{aim=Math.atan2(p.y-cue.y,p.x-cue.x);draw()}
+});
+canvas.addEventListener('pointermove',e=>{
+ if(cameraAdjust&&camPointers.has(e.pointerId)){camPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(camPointers.size>=2&&pinchStart){const p=[...camPointers.values()];const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);camDistance=clamp(pinchStart.zoom*pinchStart.distance/Math.max(1,d),5.2,13)}else if(cameraDrag){camTheta=cameraDrag.theta-(e.clientX-cameraDrag.x)*.008;camPhi=clamp(cameraDrag.phi-(e.clientY-cameraDrag.y)*.006,.12,1.52)}updateCamera();draw();return}
+ if(!drag)return;let p=point(e),cue=balls[0];aim=Math.atan2(cue.y-p.y,cue.x-p.x);let dist=Math.hypot(p.x-drag.x,p.y-drag.y);power=clamp(Math.round(25+dist*.55),8,100);draw()
+});
+function endCameraPointer(e){if(camPointers.has(e.pointerId)){camPointers.delete(e.pointerId);pinchStart=null;cameraDrag=camPointers.size===1?[...camPointers.values()].map(p=>({x:p.x,y:p.y,theta:camTheta,phi:camPhi}))[0]:null;return true}return false}
+canvas.addEventListener('pointerup',e=>{if(endCameraPointer(e))return;if(drag){drag=null;shoot()}});
+canvas.addEventListener('pointercancel',e=>{if(endCameraPointer(e))return;drag=null});
+canvas.addEventListener('wheel',e=>{e.preventDefault();camDistance=clamp(camDistance+e.deltaY*.008,5.2,13);updateCamera();draw()},{passive:false});
 function shoot(){if(moving||gameOver||turn!=='you')return;let cue=balls[0];if(!cue?.alive)return;let speed=power*.115;cue.vx=Math.cos(aim)*speed;cue.vy=Math.sin(aim)*speed;moving=true;shotPocketed=false;firstHit=null;shotCount++;draw();if(mode==='online'&&socket&&roomCode)socket.emit('gameShot',{code:roomCode,angle:aim,power});requestAnimationFrame(step)}
 function step(){
  if(!moving)return;
