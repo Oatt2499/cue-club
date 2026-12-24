@@ -50,6 +50,8 @@ function finishMatch(room, reason='time') {
   if(room.mode==='ffa'){const top=Math.max(0,...players.map(p=>p.kills));const leaders=players.filter(p=>p.kills===top);winner=leaders.length===1?leaders[0].name:'เสมอ';}
   else {const red=room.score.red||0,blue=room.score.blue||0;winner=red===blue?'เสมอ':(red>blue?'ทีมแดง':'ทีมฟ้า');}
   io.to(room.id).emit('match:end',{reason,winner,score:room.score,players});
+  clearTimeout(room.resetTimer);
+  room.resetTimer=setTimeout(()=>{if(!rooms.has(room.id)||room.status!=='finished')return;room.status='waiting';for(const p of room.players.values()){p.hp=100;p.ammo=30;p.reserve=120;p.reloading=false;p.ready=false;p.kills=0;p.deaths=0;}io.to(room.id).emit('room:state',{room:roomSummary(room),players:[...room.players.values()],hostId:room.hostId});io.emit('rooms:list',[...rooms.values()].filter(r=>!r.private&&r.status==='waiting').map(roomSummary));},8000);
   io.emit('rooms:list',[...rooms.values()].filter(r=>!r.private&&r.status==='waiting').map(roomSummary));
 }
 
@@ -61,7 +63,7 @@ function leaveRoom(socket) {
   socket.data.roomId = null;
   if (!room) return;
   room.players.delete(socket.id);
-  if (!room.players.size) { clearTimeout(room.matchTimer); rooms.delete(id); }
+  if (!room.players.size) { clearTimeout(room.matchTimer); clearTimeout(room.resetTimer); rooms.delete(id); }
   else {
     if (room.hostId === socket.id) room.hostId = room.players.keys().next().value;
     io.to(id).emit('room:state', { room: roomSummary(room), players: [...room.players.values()], hostId: room.hostId });
