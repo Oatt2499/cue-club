@@ -64,6 +64,16 @@ io.on("connection", (socket) => {
     }
   });
 
+  socket.on("gameShot", ({ code, angle, power } = {}) => {
+    code = String(code || "").trim().toUpperCase();
+    const room = rooms.get(code);
+    if (!room || !room.players.has(socket.id)) return;
+    const safeAngle = Number(angle);
+    const safePower = Math.max(5, Math.min(100, Number(power) || 45));
+    if (!Number.isFinite(safeAngle)) return;
+    io.to(code).emit("gameShot", { playerId: socket.id, angle: safeAngle, power: safePower });
+  });
+
   socket.on("chat", (message) => {
     const msg = String(message || "").trim().slice(0, 160);
     if (!msg) return;
