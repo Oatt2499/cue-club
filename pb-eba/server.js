@@ -24,6 +24,18 @@ const rooms = new Map();
 const MAX_PLAYERS = 4;
 const THREE_CLAMP = (v,min,max)=>Math.max(min,Math.min(max,v));
 const ARENA_BLOCKS=[[-23,-13,6,1.5],[23,13,6,1.5],[-30,4,4.5,4],[30,-4,4.5,4],[-12,-12,2.5,1.5],[12,-14,2.5,1.5],[-17,10,2.5,1.5],[16,12,2.5,1.5],[0,-20,2.5,1.5],[0,18,2.5,1.5],[-8,-3,1,1],[8,4,1,1],[-28,20,1,1],[28,-20,1,1]];
+function shotBlocked(x1,z1,x2,z2){
+  const dx=x2-x1,dz=z2-z1;
+  for(const [cx,cz,hx,hz] of ARENA_BLOCKS){
+    let lo=0,hi=1,valid=true;
+    for(const [origin,delta,min,max] of [[x1,dx,cx-hx,cx+hx],[z1,dz,cz-hz,cz+hz]]){
+      if(Math.abs(delta)<1e-8){if(origin<min||origin>max){valid=false;break}}
+      else{let a=(min-origin)/delta,b=(max-origin)/delta;if(a>b)[a,b]=[b,a];lo=Math.max(lo,a);hi=Math.min(hi,b);if(lo>hi){valid=false;break}}
+    }
+    if(valid&&hi>.02&&lo<.98)return true;
+  }
+  return false;
+}
 const playersScore = room => Math.max(0,...[...room.players.values()].map(p=>p.kills));
 const cleanName = value => String(value || 'Soldier').replace(/[^a-zA-Z0-9ก-๙ _-]/g, '').trim().slice(0, 16) || 'Soldier';
 const roomSummary = room => ({ id: room.id, name: room.name, mode: room.mode, map: room.map, players: room.players.size, maxPlayers: MAX_PLAYERS, status: room.status, private: room.private });
@@ -133,7 +145,7 @@ io.on('connection', socket => {
     const yaw = shooter.yaw || 0;
     let target = null, best = 24;
     for (const candidate of room.players.values()) {
-      if (candidate.id === shooter.id || candidate.hp <= 0) continue;
+      if (candidate.id === shooter.id || candidate.hp <= 0 || shotBlocked(shooter.x,shooter.z,candidate.x,candidate.z)) continue;
       if (room.mode === 'tdm' && candidate.team === shooter.team) continue;
       const dx = candidate.x - shooter.x, dz = candidate.z - shooter.z;
       const distance = Math.hypot(dx, dz);
