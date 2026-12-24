@@ -77,7 +77,7 @@ io.on('connection', socket => {
     if (room.players.size >= MAX_PLAYERS) return ack({ ok:false, error:'ห้องเต็มแล้ว' });
     if (room.private && room.password !== String(data.password || '')) return ack({ ok:false, error:'รหัสห้องไม่ถูกต้อง' });
     const team = room.mode === 'ffa' ? 'free' : ([...room.players.values()].filter(p => p.team === 'red').length <= [...room.players.values()].filter(p => p.team === 'blue').length ? 'red' : 'blue');
-    const player = { id: socket.id, name: cleanName(data.name), team, ready:false, x:0, y:0, z:0, yaw:0, pitch:0, hp:100, kills:0, deaths:0 };
+    const player = { id: socket.id, name: cleanName(data.name), team, ready:false, x:0, y:0, z:0, yaw:0, pitch:0, hp:100, kills:0, deaths:0, ammo:30, reserve:120, reloading:false };
     room.players.set(socket.id, player); socket.join(room.id); socket.data.roomId = room.id;
     const state = { room:roomSummary(room), players:[...room.players.values()], hostId:room.hostId };
     io.to(room.id).emit('room:state', state); ack({ ok:true, ...state });
@@ -95,7 +95,7 @@ io.on('connection', socket => {
     if (!room || room.hostId !== socket.id) return typeof ack === 'function' && ack({ok:false,error:'เฉพาะหัวหน้าห้องเท่านั้น'});
     if (room.players.size < 2) return typeof ack === 'function' && ack({ok:false,error:'ต้องมีผู้เล่นอย่างน้อย 2 คน'});
     room.status = 'playing'; room.startedAt = Date.now(); room.score={red:0,blue:0};
-    let spawnIndex=0; for (const p of room.players.values()) { p.hp=100; p.kills=0; p.deaths=0; p.x=(spawnIndex%2?8:-8); p.y=0; p.z=(spawnIndex<2?12:-12); p.yaw=spawnIndex%2?Math.PI:0; spawnIndex++; }
+    let spawnIndex=0; for (const p of room.players.values()) { p.hp=100; p.kills=0; p.deaths=0; p.ammo=30; p.reserve=120; p.reloading=false; p.x=(spawnIndex%2?8:-8); p.y=0; p.z=(spawnIndex<2?12:-12); p.yaw=spawnIndex%2?Math.PI:0; spawnIndex++; }
     io.to(room.id).emit('match:started', { room:roomSummary(room), players:[...room.players.values()], score:room.score, endsAt:room.startedAt+300000 });
     room.matchTimer=setTimeout(()=>finishMatch(room,'time'),300000);
     if (typeof ack === 'function') ack({ok:true});
@@ -107,13 +107,21 @@ io.on('connection', socket => {
     for (const key of ['x','y','z','yaw','pitch']) if (Number.isFinite(data[key])) p[key] = Math.max(-1000, Math.min(1000, data[key]));
     socket.to(room.id).volatile.emit('player:state', { id:socket.id, x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch });
   });
+  socket.on('player:reload', ack => {
+    const room=rooms.get(socket.data.roomId),p=room?.players.get(socket.id);
+    if(!p||room.status!=='playing'||p.reloading||p.ammo>=30||p.reserve<=0)return typeof ack==='function'&&ack({ok:false});
+    p.reloading=true;
+    setTimeout(()=>{const current=rooms.get(room.id),player=current?.players.get(socket.id);if(!player||current.status!=='playing')return;const amount=Math.min(30-player.ammo,player.reserve);player.ammo+=amount;player.reserve-=amount;player.reloading=false;io.to(room.id).emit('player:ammo',{id:player.id,ammo:player.ammo,reserve:player.reserve});},1400);
+    if(typeof ack==='function')ack({ok:true});
+  });
   socket.on('player:fire', () => {
     const room = rooms.get(socket.data.roomId);
     const shooter = room?.players.get(socket.id);
-    if (!room || room.status !== 'playing' || !shooter || shooter.hp <= 0) return;
+    if (!room || room.status !== 'playing' || !shooter || shooter.hp <= 0 || shooter.reloading || shooter.ammo <= 0) return;
     const now = Date.now();
     if (now - (shooter.lastShotAt || 0) < 95) return;
-    shooter.lastShotAt = now;
+    shooter.lastShotAt = now; shooter.ammo--;
+    io.to(room.id).emit('player:ammo',{id:shooter.id,ammo:shooter.ammo,reserve:shooter.reserve});
     const yaw = shooter.yaw || 0;
     let target = null, best = 24;
     for (const candidate of room.players.values()) {
@@ -139,7 +147,7 @@ io.on('connection', socket => {
         setTimeout(() => {
           const current = rooms.get(room.id), p = current?.players.get(target.id);
           if (!p || current.status !== 'playing') return;
-          p.hp=100; p.x=(Math.random()-.5)*18; p.z=(Math.random()-.5)*18;
+          p.hp=100; p.ammo=30; p.reserve=120; p.x=(Math.random()-.5)*18; p.z=(Math.random()-.5)*18;
           io.to(room.id).emit('player:respawn', { id:p.id, x:p.x, y:p.y, z:p.z, hp:p.hp });
         }, 2500);
       }
