@@ -12,7 +12,7 @@ const socket=io({transports:['websocket','polling']});let matchEndsAt=0;let scor
 function updateScore(score,mode='tdm',players=[]){if(mode==='ffa'){const top=[...players].sort((a,b)=>b.kills-a.kills)[0];scoreHud.textContent='TOP: '+(top?.name||'—')+' • '+(top?.kills||0)+' KILLS'}else scoreHud.textContent='🔴 '+(score.red||0)+'  :  '+(score.blue||0)+' 🔵';scoreHud.style.display='block'}
 function setRoundClock(seconds){const m=Math.floor(seconds/60),s=seconds%60;document.querySelector('#roundClock').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}
 socket.on('match:score',d=>updateScore(d.score,d.mode,d.players));
-socket.on('match:end',d=>{active=false;onlineRoom.status='finished';scoreHud.style.display='none';menu.classList.remove('hidden');menu.querySelector('h1').innerHTML='<span>MATCH</span> ENDED';menu.querySelector('p').textContent='ผลการแข่งขัน: '+d.winner+' • แดง '+(d.score.red||0)+' : '+(d.score.blue||0)+' ฟ้า';document.querySelector('#start').textContent='ฝึกซ้อมคนเดียว';toast('MATCH FINISHED')});
+socket.on('match:end',d=>{active=false;onlineRoom.status='finished';scoreHud.style.display='none';menu.classList.remove('hidden');menu.querySelector('h1').innerHTML='<span>MATCH</span> ENDED';menu.querySelector('p').textContent='ผลการแข่งขัน: '+d.winner+(onlineRoom?.mode==='ffa'?' • คะแนนสูงสุด '+(d.score.red||0)+' KILLS':' • แดง '+(d.score.red||0)+' : '+(d.score.blue||0)+' ฟ้า');document.querySelector('#start').textContent='ฝึกซ้อมคนเดียว';toast('MATCH FINISHED')});
 let onlineRoom=null,isHost=false,lastNet=0;const remotePlayers=new Map();
 const roomStateEl=document.querySelector('#roomState'),roomListEl=document.querySelector('#roomList');
 function showRoomState(message){roomStateEl.textContent=message}
@@ -33,8 +33,8 @@ socket.on('player:state',p=>{let obj=remotePlayers.get(p.id);if(!obj){obj=soldie
 socket.on('room:state',s=>{const alive=new Set(s.players.map(p=>p.id));for(const [id,obj] of remotePlayers)if(!alive.has(id)){scene.remove(obj);remotePlayers.delete(id)}});
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8da4ad);scene.fog=new THREE.Fog(0x8da4ad,32,95);
 const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.1,150);camera.position.set(0,1.7,8);
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;root.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xd9f2ff,0x53604d,2));const sun=new THREE.DirectionalLight(0xffedce,2.3);sun.position.set(-12,22,8);sun.castShadow=true;scene.add(sun);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9f2ff,0x53604d,2));const sun=new THREE.DirectionalLight(0xffedce,2.3);sun.position.set(-12,22,8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-48;sun.shadow.camera.right=48;sun.shadow.camera.top=48;sun.shadow.camera.bottom=-48;sun.shadow.bias=-.0003;scene.add(sun);
 
 const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 let gyroEnabled=false,gyroBaseAlpha=null,gyroBaseBeta=null,gyroBaseGamma=null,gyroBaseYaw=0,gyroBasePitch=0;
