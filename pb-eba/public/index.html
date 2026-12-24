@@ -94,7 +94,7 @@ block(30,2,-4,9,4,8,0x59666b);block(30,4.08,-4,9.4,.18,8.4,0x28373b);
 for(const [x,z] of [[-12,-12],[12,-14],[-17,10],[16,12],[0,-20],[0,18]]){block(x,1.2,z,5,2.4,3,0x52616b);block(x,2.55,z,5.3,.3,3.3,0x283b46)}
 sandbags(-5,3,5,1);sandbags(4,-4,5,1);sandbags(-25,8,4,0);sandbags(22,-8,4,0);
 for(const [x,z] of [[-8,-3],[8,4],[-28,20],[28,-20]]){block(x,.8,z,2,1.6,2,0x4b5657);block(x,1.65,z,2.15,.12,2.15,0x303c40)}
-for(let i=0;i<14;i++){let x=(Math.random()-.5)*65,z=(Math.random()-.5)*55;if(Math.abs(x)<8&&z>0)continue;block(x,.6,z,1.1,1.2,1.1,i%2?0x9b7953:0x4d6871)}
+for(const [i,[x,z]] of [[-35,-18],[-34,18],[35,18],[34,-18],[-6,-24],[6,24],[-18,22],[18,-22],[-36,0],[36,0],[-4,12],[4,-12]].entries())block(x,.6,z,1.1,1.2,1.1,i%2?0x9b7953:0x4d6871)
 const player={yaw:0,pitch:0,hp:100,mag:30,reserve:120,kills:0};let active=false,keys={},bots=[],last=0,shooting=false;
 const botMat=mat(0x9d342c),botDark=mat(0x29333b);
 function soldierModel(team='blue'){
