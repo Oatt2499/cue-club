@@ -12,7 +12,7 @@
 <div class="menu" id="menu"><button id="menuHome">กลับหน้าหลัก</button><button id="menuReset">เริ่มเกมใหม่</button><button id="menuRules">กติกา 8 Ball</button></div>
 <div class="modal" id="modal"><div class="modal-card" id="modalContent"></div></div></main></div>
 <script src="/socket.io/socket.io.js"></script><script>
-function startGame(){const $=id=>document.getElementById(id),canvas=$('table');const W=1000,H=560,balls=[],pockets=[[38,38],[500,26],[962,38],[38,522],[500,534],[962,522]],R=12.5;let mode='bot',cameraMode='fps',cameraAdjust=false,cameraDrag=null,aim=0,power=55,drag=null,moving=false,turn='you',group=null,shotCount=0,socket=null,roomCode='',myId='',aimAssist=true,gameOver=false,ballInHand=false,shotPocketed=false,firstHit=null,toastTimer;
+function startGame(){const $=id=>document.getElementById(id),canvas=$('table');const W=1000,H=560,balls=[],pockets=[[57,63],[500,55],[943,63],[57,497],[500,505],[943,497]],R=12.5;let mode='bot',cameraMode='fps',cameraAdjust=false,cameraDrag=null,aim=0,power=55,drag=null,moving=false,turn='you',group=null,shotCount=0,socket=null,roomCode='',myId='',aimAssist=true,gameOver=false,ballInHand=false,shotPocketed=false,firstHit=null,toastTimer;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const THREE=window.THREE;
 if(!THREE){say('โหลดระบบ 3D ไม่สำเร็จ กรุณารีเฟรช');return}
@@ -26,7 +26,7 @@ const scene=new THREE.Scene();scene.background=new THREE.Color(0x07120f);
 scene.fog=new THREE.Fog(0x07120f,12,25);
 const threeCamera=new THREE.PerspectiveCamera(42,1,.1,80);
 const target=new THREE.Vector3(0,0,0);let camTheta=0,camPhi=1.22,camDistance=8.1;
-const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(),playPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-.13);
+const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(),playPlane=new THREE.Plane(new THREE.Vector3(0,1,0),.06);
 const ballObjects=new Map();let cueObject=null,tableGroup=new THREE.Group();scene.add(tableGroup);
 scene.add(new THREE.HemisphereLight(0xcce8dc,0x18251c,2.0));
 const keyLight=new THREE.DirectionalLight(0xffe4b2,3.2);keyLight.position.set(-3,8,4);keyLight.castShadow=true;keyLight.shadow.mapSize.set(2048,2048);scene.add(keyLight);
@@ -55,7 +55,7 @@ function updateCamera(){
  threeCamera.lookAt(target);threeCamera.updateProjectionMatrix();
 }
 function setCameraPreset(){
- if(cameraMode==='fps'){camTheta=0;camPhi=1.43;camDistance=7.4}
+ if(cameraMode==='fps'){camTheta=0;camPhi=1.08;camDistance=8.6}
  else{camTheta=0;camPhi=.12;camDistance=9.8}
  updateCamera();
 }
@@ -68,10 +68,10 @@ function syncBallMeshes(){
  const alive=new Set();
  for(const b of balls){if(!b.alive)continue;alive.add(b.n);let mesh=ballObjects.get(b.n);
   if(!mesh){mesh=new THREE.Mesh(new THREE.SphereGeometry(.125,32,24),ballMaterial(b));mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);ballObjects.set(b.n,mesh);
-   if(b.n>0){const badge=new THREE.Mesh(new THREE.CircleGeometry(.055,24),new THREE.MeshBasicMaterial({color:0xf8f5e9}));badge.position.set(0,.095,.078);badge.rotation.x=-.35;mesh.add(badge)}
+   if(b.n>0){const badge=new THREE.Mesh(new THREE.CircleGeometry(.055,24),new THREE.MeshBasicMaterial({color:0xf8f5e9}));badge.position.set(0,.095,.078);badge.rotation.x=-.35;mesh.add(badge);if(b.type==='stripe'){const band=new THREE.Mesh(new THREE.TorusGeometry(.112,.027,10,40),new THREE.MeshStandardMaterial({color:0xf5f0df,roughness:.38}));band.rotation.x=Math.PI/2;mesh.add(band)}}
   }
-  mesh.position.set((b.x-500)/100,.13,(b.y-280)/100);
-  if(b.type==='stripe'&&mesh.children.length===0){const band=new THREE.Mesh(new THREE.TorusGeometry(.123,.028,8,32),new THREE.MeshStandardMaterial({color:0xf5f0df}));band.rotation.x=Math.PI/2;mesh.add(band)}
+  mesh.position.set((b.x-500)/100,.065,(b.y-280)/100);
+  
  }
  for(const [n,m] of ballObjects){if(!alive.has(n)){scene.remove(m);m.geometry.dispose();ballObjects.delete(n)}}
 }
@@ -91,7 +91,7 @@ function draw(){
   const length=1.45;
   cueObject=new THREE.Mesh(new THREE.CylinderGeometry(.018,.032,length,12),new THREE.MeshStandardMaterial({color:0xc99a60,roughness:.4}));
   cueObject.rotation.x=Math.PI/2;cueObject.rotation.z=-a;
-  cueObject.position.set(cx-ux*.88,.19,cz-uz*.88);cueObject.castShadow=true;scene.add(cueObject);
+  cueObject.position.set(cx-ux*.88,.105,cz-uz*.88);cueObject.castShadow=true;scene.add(cueObject);
  }
  renderer.render(scene,threeCamera);
 }
