@@ -201,7 +201,7 @@ io.on('connection', socket => {
         else room.score.red=playersScore(room);
         io.to(room.id).emit('match:score',{score:room.score,mode:room.mode,players:[...room.players.values()]});
         if((room.mode==='tdm'&&room.score[shooter.team]>=20)||(room.mode==='ffa'&&shooter.kills>=20)){finishMatch(room,'limit');}
-        io.to(room.id).emit('match:elimination', { shooterId:shooter.id, targetId:target.id, shooterKills:shooter.kills, targetDeaths:target.deaths });
+        io.to(room.id).emit('match:elimination', { shooterId:shooter.id, targetId:target.id, shooterName:shooter.name, targetName:target.name, shooterKills:shooter.kills, targetDeaths:target.deaths });
         setTimeout(() => {
           const current = rooms.get(room.id), p = current?.players.get(target.id);
           if (!p || current.status !== 'playing') return;
