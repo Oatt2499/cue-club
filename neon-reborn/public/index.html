@@ -229,7 +229,7 @@ const enemies=[],bullets=[],enemyBullets=[],orbs=[],particles=[];
 const skins=[{id:'default',name:'ION PILOT',cost:0,color:0x9cefff},{id:'crimson',name:'CRIMSON EDGE',cost:80,color:0xff5a83},{id:'void',name:'VOID WALKER',cost:140,color:0x9a76ff},{id:'solar',name:'SOLAR FLARE',cost:220,color:0xffc65a},{id:'toxic',name:'TOXIC CIRCUIT',cost:300,color:0x7dff9b},{id:'rose',name:'ROSE PHANTOM',cost:420,color:0xff66d7}];
 let ownedSkins=JSON.parse(localStorage.nrSkins||'["default"]'),activeSkin=localStorage.nrActiveSkin||'default';let running=false,paused=false,wave=1,kills=0,shards=+(localStorage.nrShards||0),hp=100,maxHp=100,xp=0,nextXp=6,damage=18,fireRate=.23,fireTimer=0,enemySpeed=1,move={x:0,z:0},aim=new THREE.Vector3(0,0,-1),last=0,spawnTimer=0,dashCd=0,dashTime=0,level=1,invuln=0,gameOver=false,upgradePending=false;
 const clock=new THREE.Clock();
-try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
+
 function mat(color,em=0){return new THREE.MeshStandardMaterial({color,metalness:.35,roughness:.42,emissive:color,emissiveIntensity:em})}
 
 function makeEnemy(boss=false){
