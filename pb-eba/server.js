@@ -107,7 +107,7 @@ io.on('connection', socket => {
     if (!room || room.hostId !== socket.id) return typeof ack === 'function' && ack({ok:false,error:'เฉพาะหัวหน้าห้องเท่านั้น'});
     if (room.players.size < 2) return typeof ack === 'function' && ack({ok:false,error:'ต้องมีผู้เล่นอย่างน้อย 2 คน'});
     room.status = 'playing'; room.startedAt = Date.now(); room.score={red:0,blue:0};
-    let spawnIndex=0; for (const p of room.players.values()) { p.hp=100; p.kills=0; p.deaths=0; p.ammo=30; p.reserve=120; p.reloading=false; p.x=(spawnIndex%2?8:-8); p.y=0; p.z=(spawnIndex<2?12:-12); p.yaw=p.z>0?0:Math.PI; spawnIndex++; }
+    const teamSpawns={red:0,blue:0,free:0}; for (const p of room.players.values()) { p.hp=100; p.kills=0; p.deaths=0; p.ammo=30; p.reserve=120; p.reloading=false; const side=teamSpawns[p.team]||0; teamSpawns[p.team]=side+1; p.x=(side%2?8:-8); p.y=0; p.z=p.team==='blue'?-12:(p.team==='red'?12:(side<2?12:-12)); p.yaw=p.z>0?0:Math.PI; p.lastMoveAt=Date.now(); }
     io.to(room.id).emit('match:started', { room:roomSummary(room), players:[...room.players.values()], score:room.score, endsAt:room.startedAt+300000 });
     room.matchTimer=setTimeout(()=>finishMatch(room,'time'),300000);
     if (typeof ack === 'function') ack({ok:true});
