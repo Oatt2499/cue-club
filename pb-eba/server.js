@@ -47,12 +47,10 @@ function leaveRoom(socket) {
   socket.data.roomId = null;
   if (!room) return;
   room.players.delete(socket.id);
-  if (!room.players.size) clearTimeout(room.matchTimer);
-  io.to(id).emit('room:state', { room: roomSummary(room), players: [...room.players.values()] });
-  if (!room.players.size) rooms.delete(id);
-  else if (room.hostId === socket.id) {
-    room.hostId = room.players.keys().next().value;
-    io.to(id).emit('room:host', { hostId: room.hostId });
+  if (!room.players.size) { clearTimeout(room.matchTimer); rooms.delete(id); }
+  else {
+    if (room.hostId === socket.id) room.hostId = room.players.keys().next().value;
+    io.to(id).emit('room:state', { room: roomSummary(room), players: [...room.players.values()], hostId: room.hostId });
   }
   io.emit('rooms:list', [...rooms.values()].filter(r => !r.private && r.status === 'waiting').map(roomSummary));
 }
