@@ -63,6 +63,7 @@ function leaveRoom(socket) {
   else {
     if (room.hostId === socket.id) room.hostId = room.players.keys().next().value;
     io.to(id).emit('room:state', { room: roomSummary(room), players: [...room.players.values()], hostId: room.hostId });
+    if(room.status==='playing'&&room.players.size<2)finishMatch(room,'opponent_left');
   }
   io.emit('rooms:list', [...rooms.values()].filter(r => !r.private && r.status === 'waiting').map(roomSummary));
 }
