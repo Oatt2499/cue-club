@@ -1,2 +1,2 @@
 # cue-club
-cue club Online Billiards Game
+cue-club Online Billiards Game
