@@ -1,1 +1,105 @@
-const http=require('node:http');const fs=require('node:fs');const path=require('node:path');const root=path.join(__dirname,'public');const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json'};http.createServer((req,res)=>{let pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(pathname==='/')pathname='/index.html';const file=path.normalize(path.join(root,pathname));if(!file.startsWith(root)){res.writeHead(403);return res.end('Forbidden')}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404);return res.end('Not found')}res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','Cache-Control':'no-cache'});res.end(data)})}).listen(process.env.PORT||3000,'0.0.0.0',()=>console.log('PB EBA listening on '+(process.env.PORT||3000)));
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { Server } = require('socket.io');
+
+const publicRoot = path.join(__dirname, 'public');
+const types = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.json':'application/json' };
+const server = http.createServer((req, res) => {
+  const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+  const relative = pathname === '/' ? '/index.html' : pathname;
+  const file = path.resolve(publicRoot, '.' + relative);
+  if (!file.startsWith(publicRoot + path.sep) && file !== path.join(publicRoot, 'index.html')) {
+    res.writeHead(403); return res.end('Forbidden');
+  }
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control':'no-cache' });
+    res.end(data);
+  });
+});
+
+const io = new Server(server, { cors: { origin: true, methods: ['GET','POST'] }, transports: ['websocket','polling'] });
+const rooms = new Map();
+const MAX_PLAYERS = 4;
+const cleanName = value => String(value || 'Soldier').replace(/[^a-zA-Z0-9ก-๙ _-]/g, '').trim().slice(0, 16) || 'Soldier';
+const roomSummary = room => ({ id: room.id, name: room.name, mode: room.mode, map: room.map, players: room.players.size, maxPlayers: MAX_PLAYERS, status: room.status, private: room.private });
+
+function leaveRoom(socket) {
+  const id = socket.data.roomId;
+  if (!id) return;
+  const room = rooms.get(id);
+  socket.leave(id);
+  socket.data.roomId = null;
+  if (!room) return;
+  room.players.delete(socket.id);
+  io.to(id).emit('room:state', { room: roomSummary(room), players: [...room.players.values()] });
+  if (!room.players.size) rooms.delete(id);
+  else if (room.hostId === socket.id) {
+    room.hostId = room.players.keys().next().value;
+    io.to(id).emit('room:host', { hostId: room.hostId });
+  }
+  io.emit('rooms:list', [...rooms.values()].filter(r => !r.private && r.status === 'waiting').map(roomSummary));
+}
+
+io.on('connection', socket => {
+  socket.emit('rooms:list', [...rooms.values()].filter(r => !r.private && r.status === 'waiting').map(roomSummary));
+  socket.on('room:list', () => socket.emit('rooms:list', [...rooms.values()].filter(r => !r.private && r.status === 'waiting').map(roomSummary)));
+
+  socket.on('room:create', (data = {}, ack = () => {}) => {
+    leaveRoom(socket);
+    const id = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const player = { id: socket.id, name: cleanName(data.name), team: 'red', ready: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 100, kills: 0, deaths: 0 };
+    const room = { id, name: cleanName(data.roomName || 'Tactical Room'), mode: ['tdm','ffa','bomb'].includes(data.mode) ? data.mode : 'tdm', map: 'training-yard', private: !!data.private, password: String(data.password || '').slice(0, 24), status: 'waiting', hostId: socket.id, players: new Map([[socket.id, player]]), createdAt: Date.now() };
+    rooms.set(id, room); socket.join(id); socket.data.roomId = id;
+    ack({ ok: true, room: roomSummary(room), players: [...room.players.values()], hostId: room.hostId });
+    io.emit('rooms:list', [...rooms.values()].filter(r => !r.private && r.status === 'waiting').map(roomSummary));
+  });
+
+  socket.on('room:join', (data = {}, ack = () => {}) => {
+    leaveRoom(socket);
+    const room = rooms.get(String(data.id || '').toUpperCase());
+    if (!room) return ack({ ok:false, error:'ไม่พบห้องนี้' });
+    if (room.status !== 'waiting') return ack({ ok:false, error:'การแข่งขันเริ่มแล้ว' });
+    if (room.players.size >= MAX_PLAYERS) return ack({ ok:false, error:'ห้องเต็มแล้ว' });
+    if (room.private && room.password !== String(data.password || '')) return ack({ ok:false, error:'รหัสห้องไม่ถูกต้อง' });
+    const team = room.mode === 'ffa' ? 'free' : ([...room.players.values()].filter(p => p.team === 'red').length <= [...room.players.values()].filter(p => p.team === 'blue').length ? 'red' : 'blue');
+    const player = { id: socket.id, name: cleanName(data.name), team, ready:false, x:0, y:0, z:0, yaw:0, pitch:0, hp:100, kills:0, deaths:0 };
+    room.players.set(socket.id, player); socket.join(room.id); socket.data.roomId = room.id;
+    const state = { room:roomSummary(room), players:[...room.players.values()], hostId:room.hostId };
+    io.to(room.id).emit('room:state', state); ack({ ok:true, ...state });
+    io.emit('rooms:list', [...rooms.values()].filter(r => !r.private && r.status === 'waiting').map(roomSummary));
+  });
+
+  socket.on('room:leave', () => leaveRoom(socket));
+  socket.on('player:ready', ready => {
+    const room = rooms.get(socket.data.roomId); const p = room?.players.get(socket.id);
+    if (!p || room.status !== 'waiting') return;
+    p.ready = !!ready; io.to(room.id).emit('room:state', { room:roomSummary(room), players:[...room.players.values()], hostId:room.hostId });
+  });
+  socket.on('match:start', ack => {
+    const room = rooms.get(socket.data.roomId);
+    if (!room || room.hostId !== socket.id) return typeof ack === 'function' && ack({ok:false,error:'เฉพาะหัวหน้าห้องเท่านั้น'});
+    if (room.players.size < 2) return typeof ack === 'function' && ack({ok:false,error:'ต้องมีผู้เล่นอย่างน้อย 2 คน'});
+    room.status = 'playing'; room.startedAt = Date.now();
+    for (const p of room.players.values()) { p.hp=100; p.kills=0; p.deaths=0; p.x=0; p.y=0; p.z=0; }
+    io.to(room.id).emit('match:started', { room:roomSummary(room), players:[...room.players.values()] });
+    if (typeof ack === 'function') ack({ok:true});
+    io.emit('rooms:list', [...rooms.values()].filter(r => !r.private && r.status === 'waiting').map(roomSummary));
+  });
+  socket.on('player:state', data => {
+    const room = rooms.get(socket.data.roomId); const p = room?.players.get(socket.id);
+    if (!p || room.status !== 'playing' || !data) return;
+    for (const key of ['x','y','z','yaw','pitch']) if (Number.isFinite(data[key])) p[key] = Math.max(-1000, Math.min(1000, data[key]));
+    socket.to(room.id).volatile.emit('player:state', { id:socket.id, x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch });
+  });
+  socket.on('player:fire', data => {
+    const room = rooms.get(socket.data.roomId);
+    if (!room || room.status !== 'playing') return;
+    socket.to(room.id).emit('player:fire', { id:socket.id, direction:data?.direction || null, at:Date.now() });
+  });
+  socket.on('disconnect', () => leaveRoom(socket));
+});
+
+const port = process.env.PORT || 3000;
+server.listen(port, '0.0.0.0', () => console.log('PB EBA server listening on ' + port));
