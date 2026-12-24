@@ -22,8 +22,20 @@ const server = http.createServer((req, res) => {
 const io = new Server(server, { cors: { origin: true, methods: ['GET','POST'] }, transports: ['websocket','polling'] });
 const rooms = new Map();
 const MAX_PLAYERS = 4;
+const playersScore = room => Math.max(0,...[...room.players.values()].map(p=>p.kills));
 const cleanName = value => String(value || 'Soldier').replace(/[^a-zA-Z0-9ก-๙ _-]/g, '').trim().slice(0, 16) || 'Soldier';
 const roomSummary = room => ({ id: room.id, name: room.name, mode: room.mode, map: room.map, players: room.players.size, maxPlayers: MAX_PLAYERS, status: room.status, private: room.private });
+
+function finishMatch(room, reason='time') {
+  if (!room || room.status !== 'playing') return;
+  room.status='finished'; clearTimeout(room.matchTimer);
+  const players=[...room.players.values()];
+  let winner='เสมอ';
+  if(room.mode==='ffa'){const top=Math.max(0,...players.map(p=>p.kills));const leaders=players.filter(p=>p.kills===top);winner=leaders.length===1?leaders[0].name:'เสมอ';}
+  else {const red=room.score.red||0,blue=room.score.blue||0;winner=red===blue?'เสมอ':(red>blue?'ทีมแดง':'ทีมฟ้า');}
+  io.to(room.id).emit('match:end',{reason,winner,score:room.score,players});
+  io.emit('rooms:list',[...rooms.values()].filter(r=>!r.private&&r.status==='waiting').map(roomSummary));
+}
 
 function leaveRoom(socket) {
   const id = socket.data.roomId;
@@ -33,6 +45,7 @@ function leaveRoom(socket) {
   socket.data.roomId = null;
   if (!room) return;
   room.players.delete(socket.id);
+  if (!room.players.size) clearTimeout(room.matchTimer);
   io.to(id).emit('room:state', { room: roomSummary(room), players: [...room.players.values()] });
   if (!room.players.size) rooms.delete(id);
   else if (room.hostId === socket.id) {
@@ -50,7 +63,7 @@ io.on('connection', socket => {
     leaveRoom(socket);
     const id = Math.random().toString(36).slice(2, 8).toUpperCase();
     const player = { id: socket.id, name: cleanName(data.name), team: 'red', ready: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 100, kills: 0, deaths: 0 };
-    const room = { id, name: cleanName(data.roomName || 'Tactical Room'), mode: ['tdm','ffa','bomb'].includes(data.mode) ? data.mode : 'tdm', map: 'training-yard', private: !!data.private, password: String(data.password || '').slice(0, 24), status: 'waiting', hostId: socket.id, players: new Map([[socket.id, player]]), createdAt: Date.now() };
+    const room = { id, name: cleanName(data.roomName || 'Tactical Room'), mode: ['tdm','ffa','bomb'].includes(data.mode) ? data.mode : 'tdm', map: 'training-yard', private: !!data.private, password: String(data.password || '').slice(0, 24), status: 'waiting', score:{red:0,blue:0}, hostId: socket.id, players: new Map([[socket.id, player]]), createdAt: Date.now() };
     rooms.set(id, room); socket.join(id); socket.data.roomId = id;
     ack({ ok: true, room: roomSummary(room), players: [...room.players.values()], hostId: room.hostId });
     io.emit('rooms:list', [...rooms.values()].filter(r => !r.private && r.status === 'waiting').map(roomSummary));
@@ -81,9 +94,10 @@ io.on('connection', socket => {
     const room = rooms.get(socket.data.roomId);
     if (!room || room.hostId !== socket.id) return typeof ack === 'function' && ack({ok:false,error:'เฉพาะหัวหน้าห้องเท่านั้น'});
     if (room.players.size < 2) return typeof ack === 'function' && ack({ok:false,error:'ต้องมีผู้เล่นอย่างน้อย 2 คน'});
-    room.status = 'playing'; room.startedAt = Date.now();
+    room.status = 'playing'; room.startedAt = Date.now(); room.score={red:0,blue:0};
     let spawnIndex=0; for (const p of room.players.values()) { p.hp=100; p.kills=0; p.deaths=0; p.x=(spawnIndex%2?8:-8); p.y=0; p.z=(spawnIndex<2?12:-12); p.yaw=spawnIndex%2?Math.PI:0; spawnIndex++; }
-    io.to(room.id).emit('match:started', { room:roomSummary(room), players:[...room.players.values()] });
+    io.to(room.id).emit('match:started', { room:roomSummary(room), players:[...room.players.values()], score:room.score, endsAt:room.startedAt+300000 });
+    room.matchTimer=setTimeout(()=>finishMatch(room,'time'),300000);
     if (typeof ack === 'function') ack({ok:true});
     io.emit('rooms:list', [...rooms.values()].filter(r => !r.private && r.status === 'waiting').map(roomSummary));
   });
@@ -117,6 +131,10 @@ io.on('connection', socket => {
       target.hp = Math.max(0, target.hp - 34);
       if (target.hp === 0) {
         shooter.kills++; target.deaths++;
+        if(room.mode==='tdm') room.score[shooter.team]=(room.score[shooter.team]||0)+1;
+        else room.score.red=playersScore(room);
+        io.to(room.id).emit('match:score',{score:room.score,players:[...room.players.values()]});
+        if((room.mode==='tdm'&&room.score[shooter.team]>=20)||(room.mode==='ffa'&&shooter.kills>=20)){finishMatch(room,'limit');}
         io.to(room.id).emit('match:elimination', { shooterId:shooter.id, targetId:target.id, shooterKills:shooter.kills, targetDeaths:target.deaths });
         setTimeout(() => {
           const current = rooms.get(room.id), p = current?.players.get(target.id);
