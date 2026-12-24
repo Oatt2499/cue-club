@@ -29,8 +29,44 @@
 @media(max-width:650px){#top{top:9px;left:10px;right:10px}.brand{font-size:12px}.brand small{font-size:8px}.stat{min-width:67px;padding:6px 8px}.stat b{font-size:12px}.stat label{font-size:8px}#hud{left:10px;bottom:12px;gap:6px}.healthbox{width:130px}.weapon{padding:7px 9px}.weapon b{font-size:10px}.weapon small{font-size:8px}.menuCard{padding:24px 20px}.upgradeGrid{grid-template-columns:1fr}.upgrade{min-height:75px}.menuFoot{font-size:9px}}
 @media(pointer:coarse){#touch{display:block}}
 @media(orientation:portrait) and (max-width:900px){#menu .menuCard{max-height:92vh;overflow:auto}#top{transform:scale(.9);transform-origin:top left}#hud{transform:scale(.88);transform-origin:bottom left}}
-#shop{position:fixed;inset:0;z-index:12;display:none;place-items:center;background:rgba(1,5,15,.84);backdrop-filter:blur(12px)}.shopGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}.skin{border:1px solid rgba(92,220,255,.25);background:rgba(15,31,55,.82);padding:13px;text-align:left;color:#eafaff;cursor:pointer;min-height:118px}.skin:hover{border-color:var(--pink)}.swatch{height:38px;margin-bottom:10px;background:linear-gradient(115deg,var(--skin),#101a2a 72%);border:1px solid rgba(255,255,255,.22);box-shadow:0 0 18px color-mix(in srgb,var(--skin),transparent 45%)}.skin b{font:700 10px Orbitron;display:block}.skin small{color:#9cb9ca;font-size:10px}.shopHead{display:flex;justify-content:space-between;align-items:center;gap:12px}.close{border:1px solid rgba(255,90,200,.5);background:transparent;color:#ffc7ef;padding:8px 12px;font:600 10px Orbitron;cursor:pointer}@media(max-width:650px){.shopGrid{grid-template-columns:repeat(2,1fr)}.skin{min-height:105px}}</style></head>
-<body><div id="game"></div><div id="vignette"></div><div id="scan"></div><div id="damage"></div>
+#shop{position:fixed;inset:0;z-index:12;display:none;place-items:center;background:rgba(1,5,15,.84);backdrop-filter:blur(12px)}.shopGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}.skin{border:1px solid rgba(92,220,255,.25);background:rgba(15,31,55,.82);padding:13px;text-align:left;color:#eafaff;cursor:pointer;min-height:118px}.skin:hover{border-color:var(--pink)}.swatch{height:38px;margin-bottom:10px;background:linear-gradient(115deg,var(--skin),#101a2a 72%);border:1px solid rgba(255,255,255,.22);box-shadow:0 0 18px color-mix(in srgb,var(--skin),transparent 45%)}.skin b{font:700 10px Orbitron;display:block}.skin small{color:#9cb9ca;font-size:10px}.shopHead{display:flex;justify-content:space-between;align-items:center;gap:12px}.close{border:1px solid rgba(255,90,200,.5);background:transparent;color:#ffc7ef;padding:8px 12px;font:600 10px Orbitron;cursor:pointer}@media(max-width:650px){.shopGrid{grid-template-columns:repeat(2,1fr)}.skin{min-height:105px}}
+/* LANDSCAPE-FIRST MOBILE LAYOUT */
+#rotatePrompt{display:none;position:fixed;inset:0;z-index:100;background:radial-gradient(ellipse at center,#132d49,#050914 72%);color:#effaff;place-items:center;text-align:center;padding:28px;font-family:Prompt,system-ui,sans-serif}
+#rotatePrompt .rotateCard{max-width:360px;border:1px solid rgba(82,246,255,.38);background:rgba(8,18,38,.94);padding:28px 24px;box-shadow:0 0 45px rgba(30,210,255,.15)}
+#rotatePrompt .rotateIcon{font-size:48px;line-height:1.3;display:block;margin-bottom:12px}
+#rotatePrompt strong{display:block;font:800 18px Orbitron;color:#65f4ff;letter-spacing:1px;margin-bottom:9px}
+#rotatePrompt span{font-size:13px;color:#a9c4d6;line-height:1.7}
+@media (orientation:portrait) and (max-width:900px) and (pointer:coarse){#rotatePrompt{display:grid}#menu,#shop,#upgrade,#top,#hud,#touch,#pause,#toast,#center{visibility:hidden}}
+@media (orientation:landscape) and (max-height:520px){
+ #top{top:max(6px,env(safe-area-inset-top));left:max(9px,env(safe-area-inset-left));right:max(9px,env(safe-area-inset-right))}
+ .brand{font-size:11px;letter-spacing:2px}.brand small{font-size:7px;letter-spacing:2px}
+ .stats{gap:5px}.stat{min-width:58px;padding:4px 7px}.stat label{font-size:7px}.stat b{font-size:11px}
+ #hud{left:max(9px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));gap:6px}
+ .healthbox{width:clamp(105px,19vw,165px)}.micro{font-size:7px;margin-bottom:4px}.bar{height:7px}
+ .weapon{padding:6px 8px}.weapon b{font-size:9px}.weapon small{font-size:7px}
+ .stick{width:clamp(82px,17vh,106px);height:clamp(82px,17vh,106px);bottom:max(9px,env(safe-area-inset-bottom))}
+ .stick.left{left:max(12px,env(safe-area-inset-left))}.stick.right{right:max(12px,env(safe-area-inset-right))}
+ .knob{width:40px;height:40px;left:calc(50% - 20px);top:calc(50% - 20px)}
+ .touchBtn{right:max(24px,calc(env(safe-area-inset-right) + 12px));bottom:calc(max(9px,env(safe-area-inset-bottom)) + clamp(90px,18vh,114px));width:50px;height:50px;font-size:8px}
+ #pause{top:max(48px,calc(env(safe-area-inset-top) + 38px));right:max(10px,env(safe-area-inset-right));padding:6px 9px;font-size:8px}
+ .menuCard{width:min(88vw,680px);max-height:90dvh;overflow:auto;padding:clamp(14px,3vh,26px) clamp(18px,4vw,34px)}
+ h1{font-size:clamp(30px,7vh,48px);margin:8px 0}
+ .subtitle{font-size:11px;line-height:1.45}
+ .actions{margin-top:14px;gap:8px}.btn{padding:10px 15px;font-size:9px}
+ .menuFoot{margin-top:14px;padding-top:9px;font-size:8px}
+ #upgrade .menuCard,#shop .menuCard{width:min(94vw,760px);max-height:90dvh;overflow:auto}
+ .upgradeGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px}
+ .upgrade{min-height:90px;padding:10px}.upgrade p{font-size:9px}
+ .shopGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px}
+ .skin{min-height:84px;padding:8px}.swatch{height:24px;margin-bottom:6px}
+}
+@media (orientation:landscape) and (min-height:521px) and (max-width:950px){
+ .menuCard{width:min(86vw,700px);max-height:90dvh;overflow:auto}
+ .stick{bottom:max(14px,env(safe-area-inset-bottom))}
+ .stick.left{left:max(14px,env(safe-area-inset-left))}.stick.right{right:max(14px,env(safe-area-inset-right))}
+}
+</style></head>
+<body><div id="game"></div><div id="rotatePrompt"><div class="rotateCard"><span class="rotateIcon">↻</span><strong>ROTATE YOUR DEVICE</strong><span>NEON REBORN is designed to be played in landscape mode.<br>กรุณาหมุนมือถือเป็นแนวนอนเพื่อเริ่มเล่น</span></div></div><div id="vignette"></div><div id="scan"></div><div id="damage"></div>
 <div id="top"><div class="brand">NEON REBORN<small>KATANA WARRIOR // MOONLIT RIFT</small></div><div class="stats"><div class="stat"><label>WAVE</label><b id="wave">01</b></div><div class="stat"><label>ELIMS</label><b id="kills">000</b></div><div class="stat"><label>SHARDS</label><b id="shards">000</b></div></div></div>
 <div id="hud"><div class="healthbox"><div class="micro">VITAL SIGNS <span id="hpText">100 / 100</span></div><div class="bar"><i id="hpbar"></i></div><div class="micro" style="margin-top:9px">SYNC LEVEL <span id="xpText">0%</span></div><div class="bar xpbar"><i id="xpbar"></i></div></div><div class="weapon"><b id="weaponName">KATANA // NEON EDGE</b><small>LIGHTNING SLASH // HOLD TO ATTACK</small></div></div>
 <div id="center"><div class="cross"></div></div><button id="pause">Ⅱ PAUSE</button><div id="toast"></div>
@@ -192,7 +228,7 @@ function gainXp(n){xp+=n;if(xp>=nextXp&&!upgradePending){xp-=nextXp;level++;next
 const upgrades=[['OVERCHARGE','Weapon damage +25%',()=>damage*=1.25],['RAPID CIRCUIT','Fire rate +18%',()=>fireRate*=.82],['NANO ARMOR','Restore 35 HP and +10 max',()=>{maxHp+=10;hp=Math.min(maxHp,hp+35)}],['PHASE DRIVE','Movement speed +15%',()=>player.userData.speed=(player.userData.speed||8)*1.15],['MAGNET CORE','Collect shards from farther away',()=>player.userData.magnet=(player.userData.magnet||1)*1.6],['CRITICAL LINK','Damage +10%, fire rate +8%',()=>{damage*=1.1;fireRate*=.92}]];
 function openUpgrade(){upgradePending=true;paused=true;$('upgrade').style.display='grid';const choices=[...upgrades].sort(()=>Math.random()-.5).slice(0,3);$('upgradeGrid').innerHTML='';choices.forEach(u=>{const b=document.createElement('button');b.className='upgrade';b.innerHTML='<b>'+u[0]+'</b><p>'+u[1]+'</p>';b.onclick=()=>{u[2]();$('upgrade').style.display='none';upgradePending=false;paused=false;updateHud();toast('SYSTEM UPGRADED')};$('upgradeGrid').appendChild(b)})}
 function endGame(){running=false;gameOver=true;$('menu').style.display='grid';$('pause').style.display='none';$('menu').querySelector('.eyebrow').textContent='MISSION TERMINATED // DEBRIEF';$('menu').querySelector('h1').innerHTML='RUN<br><span>COMPLETE</span>';$('menu').querySelector('.subtitle').textContent='You reached wave '+wave+' and eliminated '+kills+' rift entities. Shards secured: '+shards+'.';$('play').textContent='↻ RUN IT BACK';}
-function start(){if(running)return;$('shop').style.display='none';gameOver=false;running=true;paused=false;wave=1;kills=0;hp=maxHp=100;xp=0;nextXp=6;damage=18;fireRate=.23;level=1;enemySpeed=1;player.position.set(0,0,0);for(const a of [enemies,bullets,enemyBullets,orbs,particles,slashVisuals]){a.forEach(o=>scene.remove(o.mesh));a.length=0}$('menu').style.display='none';$('upgrade').style.display='none';$('pause').style.display='block';spawnWave();updateHud();clock.getDelta()}
+function lockLandscape(){try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}\nfunction start(){lockLandscape();if(running)return;$('shop').style.display='none';gameOver=false;running=true;paused=false;wave=1;kills=0;hp=maxHp=100;xp=0;nextXp=6;damage=18;fireRate=.23;level=1;enemySpeed=1;player.position.set(0,0,0);for(const a of [enemies,bullets,enemyBullets,orbs,particles,slashVisuals]){a.forEach(o=>scene.remove(o.mesh));a.length=0}$('menu').style.display='none';$('upgrade').style.display='none';$('pause').style.display='block';spawnWave();updateHud();clock.getDelta()}
 function pause(){if(!running)return;paused=!paused;$('pause').textContent=paused?'▶ RESUME':'Ⅱ PAUSE';if(paused){$('menu').style.display='grid';$('menu').querySelector('.eyebrow').textContent='SYSTEM PAUSED';$('menu').querySelector('h1').innerHTML='TAKE A<br><span>BREATHER</span>';$('menu').querySelector('.subtitle').textContent='Your run is paused. Resume when ready.';$('play').textContent='▶ RESUME'}else{$('menu').style.display='none'}}
 $('play').onclick=()=>{if(running&&paused){paused=false;$('menu').style.display='none';$('pause').textContent='Ⅱ PAUSE'}else start()};
 $('pause').onclick=pause;
