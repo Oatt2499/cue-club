@@ -22,6 +22,7 @@ const server = http.createServer((req, res) => {
 const io = new Server(server, { cors: { origin: true, methods: ['GET','POST'] }, transports: ['websocket','polling'] });
 const rooms = new Map();
 const MAX_PLAYERS = 4;
+const THREE_CLAMP = (v,min,max)=>Math.max(min,Math.min(max,v));
 const playersScore = room => Math.max(0,...[...room.players.values()].map(p=>p.kills));
 const cleanName = value => String(value || 'Soldier').replace(/[^a-zA-Z0-9ก-๙ _-]/g, '').trim().slice(0, 16) || 'Soldier';
 const roomSummary = room => ({ id: room.id, name: room.name, mode: room.mode, map: room.map, players: room.players.size, maxPlayers: MAX_PLAYERS, status: room.status, private: room.private });
@@ -104,7 +105,14 @@ io.on('connection', socket => {
   socket.on('player:state', data => {
     const room = rooms.get(socket.data.roomId); const p = room?.players.get(socket.id);
     if (!p || room.status !== 'playing' || !data) return;
-    for (const key of ['x','y','z','yaw','pitch']) if (Number.isFinite(data[key])) p[key] = Math.max(-1000, Math.min(1000, data[key]));
+    const now=Date.now(), elapsed=Math.max(.05,Math.min(.5,(now-(p.lastMoveAt||now-50))/1000));
+    const nx=Number.isFinite(data.x)?data.x:p.x, nz=Number.isFinite(data.z)?data.z:p.z;
+    const dx=nx-p.x,dz=nz-p.z,dist=Math.hypot(dx,dz),maxStep=11*elapsed+.9;
+    if(dist>maxStep){const scale=maxStep/dist;p.x+=dx*scale;p.z+=dz*scale;}else{p.x=THREE_CLAMP(nx,-38,38);p.z=THREE_CLAMP(nz,-38,38);}
+    p.y=0;
+    if(Number.isFinite(data.yaw))p.yaw=data.yaw;
+    if(Number.isFinite(data.pitch))p.pitch=Math.max(-1.15,Math.min(1.15,data.pitch));
+    p.lastMoveAt=now;
     socket.to(room.id).volatile.emit('player:state', { id:socket.id, x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch });
   });
   socket.on('player:reload', ack => {
