@@ -110,7 +110,7 @@ for(const side of [-1,1]){
 }
 part(girl,new THREE.BoxGeometry(.2,.06,.1),trimMat,[0,1.34,-.36]);
 const katana=new THREE.Group();girl.add(katana);
-part(katana,new THREE.CylinderGeometry(.035,.035,.32,10),0x000000?hairMat:hairMat,[.49,.89,-.23],[Math.PI/2,0,0]);
+part(katana,new THREE.CylinderGeometry(.035,.035,.32,10),hairMat,[.49,.89,-.23],[Math.PI/2,0,0]);
 const guard=part(katana,new THREE.TorusGeometry(.12,.025,8,16),trimMat,[.49,1.06,-.24],[Math.PI/2,0,0]);
 const blade=part(katana,new THREE.BoxGeometry(.075,.06,1.18),new THREE.MeshStandardMaterial({color:0xdafaff,metalness:.92,roughness:.12,emissive:0x38bfff,emissiveIntensity:.45}),[.49,1.65,-.24],[.08,0,-.04]);
 const bladeEdge=part(katana,new THREE.BoxGeometry(.018,.025,1.14),new THREE.MeshBasicMaterial({color:0xffffff}),[.45,1.65,-.24],[.08,0,-.04]);
@@ -119,7 +119,7 @@ function setPlayerAnimation(name){girl.userData.moving=name==='Run'||name==='Wal
 const body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.78,5,10),new THREE.MeshStandardMaterial({color:0x9cefff,metalness:.65,roughness:.28,emissive:0x145b79,emissiveIntensity:.8}));body.position.y=.85;body.castShadow=true;player.add(body);
 const head=new THREE.Mesh(new THREE.SphereGeometry(.31,16,12),new THREE.MeshStandardMaterial({color:0xdafaff,metalness:.4,roughness:.2,emissive:0x2acfff,emissiveIntensity:.6}));head.position.y=1.62;player.add(head);
 const visor=new THREE.Mesh(new THREE.BoxGeometry(.42,.1,.18),new THREE.MeshBasicMaterial({color:0xff45d8}));visor.position.set(0,1.68,-.23);player.add(visor);
-const gun=new THREE.Mesh(new THREE.BoxGeometry(.2,.18,1.1),new THREE.MeshStandardMaterial({color:0x2d405a,metalness:.8,roughness:.22,emissive:0x1aaac8,emissiveIntensity:.4}));gun.position.set(.43,1.1,-.62);player.add(gun);
+const gun=new THREE.Mesh(new THREE.BoxGeometry(.2,.18,1.1),new THREE.MeshStandardMaterial({color:0x2d405a,metalness:.8,roughness:.22,emissive:0x1aaac8,emissiveIntensity:.4}));gun.position.set(.43,1.1,-.62);player.add(gun);\nrigDetails.visible=false;body.visible=false;head.visible=false;visor.visible=false;gun.visible=false;
 const muzzle=new THREE.PointLight(0x63faff,0,5);muzzle.position.set(.4,1.1,-1.2);player.add(muzzle);
 const enemies=[],bullets=[],enemyBullets=[],orbs=[],particles=[];
 const skins=[{id:'default',name:'ION PILOT',cost:0,color:0x9cefff},{id:'crimson',name:'CRIMSON EDGE',cost:80,color:0xff5a83},{id:'void',name:'VOID WALKER',cost:140,color:0x9a76ff},{id:'solar',name:'SOLAR FLARE',cost:220,color:0xffc65a},{id:'toxic',name:'TOXIC CIRCUIT',cost:300,color:0x7dff9b},{id:'rose',name:'ROSE PHANTOM',cost:420,color:0xff66d7}];
