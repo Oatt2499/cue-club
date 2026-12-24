@@ -82,7 +82,7 @@ io.on('connection', socket => {
     if (!room || room.hostId !== socket.id) return typeof ack === 'function' && ack({ok:false,error:'เฉพาะหัวหน้าห้องเท่านั้น'});
     if (room.players.size < 2) return typeof ack === 'function' && ack({ok:false,error:'ต้องมีผู้เล่นอย่างน้อย 2 คน'});
     room.status = 'playing'; room.startedAt = Date.now();
-    for (const p of room.players.values()) { p.hp=100; p.kills=0; p.deaths=0; p.x=0; p.y=0; p.z=0; }
+    let spawnIndex=0; for (const p of room.players.values()) { p.hp=100; p.kills=0; p.deaths=0; p.x=(spawnIndex%2?8:-8); p.y=0; p.z=(spawnIndex<2?12:-12); p.yaw=spawnIndex%2?Math.PI:0; spawnIndex++; }
     io.to(room.id).emit('match:started', { room:roomSummary(room), players:[...room.players.values()] });
     if (typeof ack === 'function') ack({ok:true});
     io.emit('rooms:list', [...rooms.values()].filter(r => !r.private && r.status === 'waiting').map(roomSummary));
@@ -93,10 +93,40 @@ io.on('connection', socket => {
     for (const key of ['x','y','z','yaw','pitch']) if (Number.isFinite(data[key])) p[key] = Math.max(-1000, Math.min(1000, data[key]));
     socket.to(room.id).volatile.emit('player:state', { id:socket.id, x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch });
   });
-  socket.on('player:fire', data => {
+  socket.on('player:fire', () => {
     const room = rooms.get(socket.data.roomId);
-    if (!room || room.status !== 'playing') return;
-    socket.to(room.id).emit('player:fire', { id:socket.id, direction:data?.direction || null, at:Date.now() });
+    const shooter = room?.players.get(socket.id);
+    if (!room || room.status !== 'playing' || !shooter || shooter.hp <= 0) return;
+    const now = Date.now();
+    if (now - (shooter.lastShotAt || 0) < 95) return;
+    shooter.lastShotAt = now;
+    const yaw = shooter.yaw || 0;
+    let target = null, best = 24;
+    for (const candidate of room.players.values()) {
+      if (candidate.id === shooter.id || candidate.hp <= 0) continue;
+      if (room.mode === 'tdm' && candidate.team === shooter.team) continue;
+      const dx = candidate.x - shooter.x, dz = candidate.z - shooter.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance > best || distance < 0.1) continue;
+      const targetYaw = Math.atan2(dx, -dz);
+      const delta = Math.atan2(Math.sin(targetYaw-yaw), Math.cos(targetYaw-yaw));
+      if (Math.abs(delta) <= 0.105) { target = candidate; best = distance; }
+    }
+    io.to(room.id).emit('player:fire', { id:socket.id, direction:{yaw}, at:now });
+    if (target) {
+      target.hp = Math.max(0, target.hp - 34);
+      if (target.hp === 0) {
+        shooter.kills++; target.deaths++;
+        io.to(room.id).emit('match:elimination', { shooterId:shooter.id, targetId:target.id, shooterKills:shooter.kills, targetDeaths:target.deaths });
+        setTimeout(() => {
+          const current = rooms.get(room.id), p = current?.players.get(target.id);
+          if (!p || current.status !== 'playing') return;
+          p.hp=100; p.x=(Math.random()-.5)*18; p.z=(Math.random()-.5)*18;
+          io.to(room.id).emit('player:respawn', { id:p.id, x:p.x, y:p.y, z:p.z, hp:p.hp });
+        }, 2500);
+      }
+      io.to(room.id).emit('match:hit', { shooterId:shooter.id, targetId:target.id, hp:target.hp, killed:target.hp===0 });
+    }
   });
   socket.on('disconnect', () => leaveRoom(socket));
 });
