@@ -32,7 +32,7 @@
 #shop{position:fixed;inset:0;z-index:12;display:none;place-items:center;background:rgba(1,5,15,.84);backdrop-filter:blur(12px)}.shopGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}.skin{border:1px solid rgba(92,220,255,.25);background:rgba(15,31,55,.82);padding:13px;text-align:left;color:#eafaff;cursor:pointer;min-height:118px}.skin:hover{border-color:var(--pink)}.swatch{height:38px;margin-bottom:10px;background:linear-gradient(115deg,var(--skin),#101a2a 72%);border:1px solid rgba(255,255,255,.22);box-shadow:0 0 18px color-mix(in srgb,var(--skin),transparent 45%)}.skin b{font:700 10px Orbitron;display:block}.skin small{color:#9cb9ca;font-size:10px}.shopHead{display:flex;justify-content:space-between;align-items:center;gap:12px}.close{border:1px solid rgba(255,90,200,.5);background:transparent;color:#ffc7ef;padding:8px 12px;font:600 10px Orbitron;cursor:pointer}@media(max-width:650px){.shopGrid{grid-template-columns:repeat(2,1fr)}.skin{min-height:105px}}
 /* LANDSCAPE-FIRST MOBILE LAYOUT */
 #rotatePrompt{display:none;position:fixed;inset:0;z-index:100;background:radial-gradient(ellipse at center,#132d49,#050914 72%);color:#effaff;place-items:center;text-align:center;padding:28px;font-family:Prompt,system-ui,sans-serif}
-#rotatePrompt .rotateCard{max-width:360px;border:1px solid rgba(82,246,255,.38);background:rgba(8,18,38,.94);padding:28px 24px;box-shadow:0 0 45px rgba(30,210,255,.15)}
+#rotatePrompt .rotateCard{max-width:360px;border:1px solid rgba(82,246,255,.38);background:rgba(8,18,38,.94);padding:28px 24px;box-shadow:0 0 45px rgba(30,210,255,.15)}#rotatePrompt button{margin-top:20px;border:1px solid rgba(82,246,255,.7);background:linear-gradient(110deg,#14a8c3,#1b477c);color:white;padding:13px 20px;font:700 11px Orbitron;letter-spacing:1px}
 #rotatePrompt .rotateIcon{font-size:48px;line-height:1.3;display:block;margin-bottom:12px}
 #rotatePrompt strong{display:block;font:800 18px Orbitron;color:#65f4ff;letter-spacing:1px;margin-bottom:9px}
 #rotatePrompt span{font-size:13px;color:#a9c4d6;line-height:1.7}
@@ -66,7 +66,7 @@
  .stick.left{left:max(14px,env(safe-area-inset-left))}.stick.right{right:max(14px,env(safe-area-inset-right))}
 }
 </style></head>
-<body><div id="game"></div><div id="rotatePrompt"><div class="rotateCard"><span class="rotateIcon">↻</span><strong>ROTATE YOUR DEVICE</strong><span>NEON REBORN is designed to be played in landscape mode.<br>กรุณาหมุนมือถือเป็นแนวนอนเพื่อเริ่มเล่น</span></div></div><div id="vignette"></div><div id="scan"></div><div id="damage"></div>
+<body><div id="game"></div><div id="rotatePrompt"><div class="rotateCard"><span class="rotateIcon">↻</span><strong>ROTATE YOUR DEVICE</strong><span>NEON REBORN is designed to be played in landscape mode.<br>กรุณาหมุนมือถือเป็นแนวนอนเพื่อเริ่มเล่น</span><button id="rotateNow">ENTER LANDSCAPE</button></div></div><div id="vignette"></div><div id="scan"></div><div id="damage"></div>
 <div id="top"><div class="brand">NEON REBORN<small>KATANA WARRIOR // MOONLIT RIFT</small></div><div class="stats"><div class="stat"><label>WAVE</label><b id="wave">01</b></div><div class="stat"><label>ELIMS</label><b id="kills">000</b></div><div class="stat"><label>SHARDS</label><b id="shards">000</b></div></div></div>
 <div id="hud"><div class="healthbox"><div class="micro">VITAL SIGNS <span id="hpText">100 / 100</span></div><div class="bar"><i id="hpbar"></i></div><div class="micro" style="margin-top:9px">SYNC LEVEL <span id="xpText">0%</span></div><div class="bar xpbar"><i id="xpbar"></i></div></div><div class="weapon"><b id="weaponName">KATANA // NEON EDGE</b><small>LIGHTNING SLASH // HOLD TO ATTACK</small></div></div>
 <div id="center"><div class="cross"></div></div><button id="pause">Ⅱ PAUSE</button><div id="toast"></div>
@@ -129,8 +129,10 @@ const dressMat=new THREE.MeshStandardMaterial({color:0x241b3d,roughness:.55,meta
 const trimMat=new THREE.MeshStandardMaterial({color:0xff63ce,emissive:0x8a174f,emissiveIntensity:.65,metalness:.35});
 const eyeMat=new THREE.MeshBasicMaterial({color:0x35efff});
 function part(parent,geo,mat,pos,rot){const o=new THREE.Mesh(geo,mat);o.position.set(...pos);if(rot)o.rotation.set(...rot);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
-const torso=part(girl,new THREE.CapsuleGeometry(.23,.48,5,12),skinMat,[0,.94,0]);
-const dress=part(girl,new THREE.ConeGeometry(.52,.78,12),dressMat,[0,.62,0],[0,Math.PI/8,0]);dress.scale.z=.72;
+const torso=part(girl,new THREE.CapsuleGeometry(.255,.5,8,24),skinMat,[0,.96,0]);torso.scale.set(1.08,1,.82);
+const neck=part(girl,new THREE.CylinderGeometry(.105,.13,.2,24),skinMat,[0,1.29,-.015]);
+const collarbone=part(girl,new THREE.SphereGeometry(.255,24,16),skinMat,[0,1.19,-.015]);collarbone.scale.set(1.25,.38,.62);
+const dress=part(girl,new THREE.ConeGeometry(.52,.78,48),dressMat,[0,.62,0],[0,Math.PI/8,0]);dress.scale.set(1,.98,.72);
 // Cute black-and-white maid uniform: frilled apron, lace hem, puff sleeves and headband.
 const maidWhite=new THREE.MeshStandardMaterial({color:0xfff4fb,roughness:.8});
 const maidPink=new THREE.MeshStandardMaterial({color:0xff8bdc,emissive:0x7a1b55,emissiveIntensity:.35});
@@ -147,14 +149,21 @@ const headband=part(girl,new THREE.TorusGeometry(.34,.045,8,32,Math.PI),maidWhit
 const bowL=part(girl,new THREE.SphereGeometry(.13,12,10),maidPink,[-.22,2.06,-.015]);bowL.scale.set(1.5,.7,.35);
 const bowR=part(girl,new THREE.SphereGeometry(.13,12,10),maidPink,[.22,2.06,-.015]);bowR.scale.set(1.5,.7,.35);
 part(girl,new THREE.SphereGeometry(.07,12,10),trimMat,[0,2.06,-.05]);
-const headGirl=part(girl,new THREE.SphereGeometry(.39,24,20),skinMat,[0,1.72,-.04]);headGirl.scale.set(1,.98,.86);
+const headGirl=part(girl,new THREE.SphereGeometry(.39,40,32),skinMat,[0,1.72,-.04]);headGirl.scale.set(.94,1.02,.86);
+const nose=part(girl,new THREE.SphereGeometry(.055,16,12),skinMat,[0,1.68,-.382]);nose.scale.set(.72,.8,.85);
+const mouth=part(girl,new THREE.CapsuleGeometry(.018,.075,4,8),new THREE.MeshStandardMaterial({color:0x9c5265,roughness:.8}),[0,1.535,-.365],[0,0,Math.PI/2]);
+for(const side of [-1,1]){const ear=part(girl,new THREE.SphereGeometry(.085,16,12),skinMat,[side*.36,1.7,-.015]);ear.scale.set(.52,1,.5);}
 const fringe=part(girl,new THREE.SphereGeometry(.405,20,14),hairMat,[0,1.91,.015]);fringe.scale.set(1,.62,.92);
 for(let i=0;i<7;i++){const bang=part(girl,new THREE.ConeGeometry(.105,.42,8),hairMat,[-.29+i*.096,1.73,-.31],[.22,0,(i-3)*-.07]);}
 for(const side of [-1,1]){
- const bun=part(girl,new THREE.SphereGeometry(.19,16,12),hairMat,[side*.37,1.99,.02]);bun.scale.set(1,.85,1);
+ const sclera=part(girl,new THREE.SphereGeometry(.105,24,18),new THREE.MeshStandardMaterial({color:0xfff8f3,roughness:.25}),[side*.155,1.755,-.345]);sclera.scale.set(1,.78,.42);
+ const iris=part(girl,new THREE.SphereGeometry(.061,24,18),eyeMat,[side*.155,1.75,-.388]);iris.scale.set(.82,1,.42);
+ const pupil=part(girl,new THREE.SphereGeometry(.027,16,12),new THREE.MeshBasicMaterial({color:0x15243a}),[side*.155,1.75,-.407]);
+ const brow=part(girl,new THREE.CapsuleGeometry(.018,.105,4,8),hairMat,[side*.155,1.875,-.345],[0,0,side*-.08]);
+ const bun=part(girl,new THREE.SphereGeometry(.19,24,18),hairMat,[side*.37,1.99,.02]);bun.scale.set(1,.85,1);
  const tail=part(girl,new THREE.CapsuleGeometry(.105,.66,5,10),hairMat,[side*.48,1.42,.14],[0,0,side*-.22]);tail.rotation.x=side*.16;
  part(girl,new THREE.SphereGeometry(.105,12,10),trimMat,[side*.39,1.78,-.04]);
- part(girl,new THREE.SphereGeometry(.073,12,10),eyeMat,[side*.16,1.75,-.37]);
+
  const sleeve=part(girl,new THREE.CapsuleGeometry(.105,.38,4,8),dressMat,[side*.34,1.02,-.01],[0,0,side*-.8]);
  part(girl,new THREE.SphereGeometry(.105,12,10),skinMat,[side*.47,.79,-.04]);
  // Articulated leg pivots below drive the visible walk cycle.
@@ -163,8 +172,10 @@ part(girl,new THREE.BoxGeometry(.2,.06,.1),trimMat,[0,1.34,-.36]);
 const leftLegPivot=new THREE.Group(),rightLegPivot=new THREE.Group();
 leftLegPivot.position.set(-.16,.38,0);rightLegPivot.position.set(.16,.38,0);girl.add(leftLegPivot,rightLegPivot);
 for(const [pivot,side] of [[leftLegPivot,-1],[rightLegPivot,1]]){
- part(pivot,new THREE.CapsuleGeometry(.095,.43,5,10),skinMat,[0,-.19,0]);
- part(pivot,new THREE.BoxGeometry(.2,.12,.34),hairMat,[0,-.43,-.09]);
+ const thigh=part(pivot,new THREE.CapsuleGeometry(.105,.43,8,16),skinMat,[0,-.19,0]);thigh.scale.set(1,.98,.92);
+ part(pivot,new THREE.CapsuleGeometry(.105,.15,5,12),maidWhite,[0,-.39,-.015]);
+ part(pivot,new THREE.BoxGeometry(.2,.13,.34),hairMat,[0,-.49,-.11]);
+ const shoe=part(pivot,new THREE.SphereGeometry(.13,20,14),new THREE.MeshStandardMaterial({color:0x24172c,metalness:.18,roughness:.3}),[0,-.49,-.17]);shoe.scale.set(.9,.52,1.45);
 }
 const leftArmPivot=new THREE.Group(),rightArmPivot=new THREE.Group();
 leftArmPivot.position.set(-.34,1.12,0);rightArmPivot.position.set(.34,1.12,0);
@@ -268,7 +279,8 @@ function gainXp(n){xp+=n;if(xp>=nextXp&&!upgradePending){xp-=nextXp;level++;next
 const upgrades=[['OVERCHARGE','Weapon damage +25%',()=>damage*=1.25],['RAPID CIRCUIT','Fire rate +18%',()=>fireRate*=.82],['NANO ARMOR','Restore 35 HP and +10 max',()=>{maxHp+=10;hp=Math.min(maxHp,hp+35)}],['PHASE DRIVE','Movement speed +15%',()=>player.userData.speed=(player.userData.speed||8)*1.15],['MAGNET CORE','Collect shards from farther away',()=>player.userData.magnet=(player.userData.magnet||1)*1.6],['CRITICAL LINK','Damage +10%, fire rate +8%',()=>{damage*=1.1;fireRate*=.92}]];
 function openUpgrade(){upgradePending=true;paused=true;$('upgrade').style.display='grid';const choices=[...upgrades].sort(()=>Math.random()-.5).slice(0,3);$('upgradeGrid').innerHTML='';choices.forEach(u=>{const b=document.createElement('button');b.className='upgrade';b.innerHTML='<b>'+u[0]+'</b><p>'+u[1]+'</p>';b.onclick=()=>{u[2]();$('upgrade').style.display='none';upgradePending=false;paused=false;updateHud();toast('SYSTEM UPGRADED')};$('upgradeGrid').appendChild(b)})}
 function endGame(){running=false;gameOver=true;$('menu').style.display='grid';$('pause').style.display='none';$('menu').querySelector('.eyebrow').textContent='MISSION TERMINATED // DEBRIEF';$('menu').querySelector('h1').innerHTML='RUN<br><span>COMPLETE</span>';$('menu').querySelector('.subtitle').textContent='You reached wave '+wave+' and eliminated '+kills+' rift entities. Shards secured: '+shards+'.';$('play').textContent='↻ RUN IT BACK';}
-function lockLandscape(){try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}
+async function lockLandscape(){try{if(!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen({navigationUI:"hide"}).catch(()=>{});if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock("landscape").catch(()=>{});}catch(e){}}
+$("rotateNow").onclick=()=>{lockLandscape();};
 function start(){lockLandscape();if(running)return;$('shop').style.display='none';gameOver=false;running=true;paused=false;wave=1;kills=0;hp=maxHp=100;xp=0;nextXp=6;damage=18;fireRate=.23;level=1;enemySpeed=1;player.position.set(0,0,0);for(const a of [enemies,bullets,enemyBullets,orbs,particles,slashVisuals]){a.forEach(o=>scene.remove(o.mesh));a.length=0}$('menu').style.display='none';$('upgrade').style.display='none';$('pause').style.display='block';spawnWave();updateHud();clock.getDelta()}
 function pause(){if(!running)return;paused=!paused;$('pause').textContent=paused?'▶ RESUME':'Ⅱ PAUSE';if(paused){$('menu').style.display='grid';$('menu').querySelector('.eyebrow').textContent='SYSTEM PAUSED';$('menu').querySelector('h1').innerHTML='TAKE A<br><span>BREATHER</span>';$('menu').querySelector('.subtitle').textContent='Your run is paused. Resume when ready.';$('play').textContent='▶ RESUME'}else{$('menu').style.display='none'}}
 $('play').onclick=()=>{if(running&&paused){paused=false;$('menu').style.display='none';$('pause').textContent='Ⅱ PAUSE'}else start()};
