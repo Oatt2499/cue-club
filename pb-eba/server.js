@@ -158,7 +158,7 @@ io.on('connection', socket => {
       const miss=Math.hypot(px,py,pz);
       if(miss<=.72){target=candidate;best=projection;}
     }
-    io.to(room.id).emit('player:fire', { id:socket.id, direction:{yaw}, at:now });
+    io.to(room.id).emit('player:fire', { id:socket.id, direction:{yaw,pitch}, at:now });
     if (target) {
       target.hp = Math.max(0, target.hp - 34);
       if (target.hp === 0) {
