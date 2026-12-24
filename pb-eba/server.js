@@ -126,12 +126,15 @@ io.on('connection', socket => {
   socket.on('player:state', data => {
     const room = rooms.get(socket.data.roomId); const p = room?.players.get(socket.id);
     if (!p || p.hp<=0 || room.status !== 'playing' || !data) return;
-    const now=Date.now(), elapsed=Math.max(.05,Math.min(.5,(now-(p.lastMoveAt||now-50))/1000));
+    const now=Date.now();
+    if(now-(p.lastStateAt||0)<30)return;
+    const elapsed=Math.max(.03,Math.min(.25,(now-(p.lastMoveAt||now-50))/1000));
+    const oldX=p.x,oldZ=p.z;
     const nx=Number.isFinite(data.x)?data.x:p.x, nz=Number.isFinite(data.z)?data.z:p.z;
-    const dx=nx-p.x,dz=nz-p.z,dist=Math.hypot(dx,dz),maxStep=12*elapsed+.2;
+    const dx=nx-p.x,dz=nz-p.z,dist=Math.hypot(dx,dz),maxStep=12*elapsed+.12;
     if(dist>maxStep){const scale=maxStep/dist;p.x+=dx*scale;p.z+=dz*scale;}else{p.x=THREE_CLAMP(nx,-38,38);p.z=THREE_CLAMP(nz,-38,38);}
-    if(ARENA_BLOCKS.some(([x,z,hx,hz])=>Math.abs(p.x-x)<hx+.45&&Math.abs(p.z-z)<hz+.45)){p.x-=dist>maxStep?dx*(maxStep/dist):dx;p.z-=dist>maxStep?dz*(maxStep/dist):dz;}
-    p.y=0;
+    if(ARENA_BLOCKS.some(([x,z,hx,hz])=>Math.abs(p.x-x)<hx+.45&&Math.abs(p.z-z)<hz+.45)){p.x=oldX;p.z=oldZ;}
+    p.y=0;p.lastStateAt=now;
     if(Number.isFinite(data.yaw))p.yaw=data.yaw;
     if(Number.isFinite(data.pitch))p.pitch=Math.max(-1.15,Math.min(1.15,data.pitch));
     p.lastMoveAt=now;
