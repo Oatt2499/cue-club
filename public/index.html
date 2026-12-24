@@ -32,10 +32,51 @@ canvas.addEventListener('pointerdown',e=>{if(moving||gameOver||turn!=='you')retu
 canvas.addEventListener('pointermove',e=>{if(!drag)return;let p=point(e),cue=balls[0];aim=Math.atan2(cue.y-p.y,cue.x-p.x);let dist=Math.hypot(p.x-drag.x,p.y-drag.y);power=clamp(Math.round(25+dist*.55),8,100);$('power').value=power;$('powerVal').textContent=power;draw()});
 canvas.addEventListener('pointerup',()=>{if(drag){drag=null;shoot()}});
 function shoot(){if(moving||gameOver||turn!=='you')return;let cue=balls[0];if(!cue?.alive)return;let speed=power*.115;cue.vx=Math.cos(aim)*speed;cue.vy=Math.sin(aim)*speed;moving=true;shotPocketed=false;firstHit=null;shotCount++;draw();if(mode==='online'&&socket&&roomCode)socket.emit('gameShot',{code:roomCode,angle:aim,power});requestAnimationFrame(step)}
-function step(){if(!moving)return;let active=false;for(let b of balls){if(!b.alive)continue;b.x+=b.vx;b.y+=b.vy;b.vx*=.991;b.vy*=.991;if(Math.hypot(b.vx,b.vy)<.018){b.vx=0;b.vy=0}else active=true;if(b.x<b.r+60){b.x=b.r+60;b.vx=Math.abs(b.vx)*.88}if(b.x>W-b.r-60){b.x=W-b.r-60;b.vx=-Math.abs(b.vx)*.88}if(b.y<b.r+60){b.y=b.r+60;b.vy=Math.abs(b.vy)*.88}if(b.y>H-b.r-60){b.y=H-b.r-60;b.vy=-Math.abs(b.vy)*.88}}
-for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){let a=balls[i],b=balls[j];if(!a.alive||!b.alive)continue;let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),min=a.r+b.r;if(d>0&&d<min){if(i===0&&firstHit===null)firstHit=b;let nx=dx/d,ny=dy/d,over=min-d;a.x-=nx*over/2;a.y-=ny*over/2;b.x+=nx*over/2;b.y+=ny*over/2;let rel=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(rel<0){let imp=-rel*.96;a.vx-=imp*nx;a.vy-=imp*ny;b.vx+=imp*nx;b.vy+=imp*ny}}}
-for(let b of balls){if(!b.alive)continue;for(let [px,py] of pockets){if(Math.hypot(b.x-px,b.y-py)<25){b.alive=false;b.vx=b.vy=0;if(b.n===0){shotPocketed='scratch'}else shotPocketed=true;break}}}
-draw();if(active){requestAnimationFrame(step)}else{moving=false;finishShot()}}
+function step(){
+ if(!moving)return;
+ let active=false;
+ // Two small simulation steps per frame reduce tunnelling at high shot power.
+ for(let sub=0;sub<2;sub++){
+  for(const b of balls){
+   if(!b.alive)continue;
+   b.x+=b.vx/2;b.y+=b.vy/2;
+   // Pockets are open rail sections, not solid corners.
+   let pocketed=false;
+   for(const [px,py] of pockets){if(Math.hypot(b.x-px,b.y-py)<34){b.alive=false;b.vx=b.vy=0;if(b.n===0)shotPocketed='scratch';else shotPocketed=true;pocketed=true;break}}
+   if(pocketed)continue;
+   const cornerTop=(b.x<112&&b.y<112)||(b.x>888&&b.y<112);
+   const cornerBottom=(b.x<112&&b.y>448)||(b.x>888&&b.y>448);
+   const sideTop=Math.abs(b.x-500)<52&&b.y<105;
+   const sideBottom=Math.abs(b.x-500)<52&&b.y>455;
+   const open=cornerTop||cornerBottom||sideTop||sideBottom;
+   if(!open){
+    if(b.x<R+60){b.x=R+60;b.vx=Math.abs(b.vx)*.91}
+    if(b.x>W-R-60){b.x=W-R-60;b.vx=-Math.abs(b.vx)*.91}
+    if(b.y<R+60){b.y=R+60;b.vy=Math.abs(b.vy)*.91}
+    if(b.y>H-R-60){b.y=H-R-60;b.vy=-Math.abs(b.vy)*.91}
+   }
+   // Cloth drag and a little rolling resistance.
+   b.vx*=.996;b.vy*=.996;
+   const speed=Math.hypot(b.vx,b.vy);
+   if(speed<.012){b.vx=0;b.vy=0}else active=true;
+  }
+  // Equal-mass ball collisions with restitution and overlap correction.
+  for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){
+   const a=balls[i],b=balls[j];if(!a.alive||!b.alive)continue;
+   const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),min=a.r+b.r;
+   if(d>0&&d<min){
+    if(i===0&&firstHit===null)firstHit=b;
+    const nx=dx/d,ny=dy/d,overlap=min-d;
+    a.x-=nx*(overlap/2+.02);a.y-=ny*(overlap/2+.02);
+    b.x+=nx*(overlap/2+.02);b.y+=ny*(overlap/2+.02);
+    const rel=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
+    if(rel<0){const impulse=-(1+.94)*rel/2;a.vx-=impulse*nx;a.vy-=impulse*ny;b.vx+=impulse*nx;b.vy+=impulse*ny}
+   }
+  }
+ }
+ draw();
+ if(active){requestAnimationFrame(step)}else{moving=false;finishShot()}
+}
 function finishShot(){let cue=balls[0];if(shotPocketed==='scratch'){cue.alive=true;cue.x=265;cue.y=280;cue.vx=cue.vy=0;ballInHand=true;say('ฟาวล์! วางลูกขาวได้');if(mode!=='practice')turn=turn==='you'?'bot':'you'}else{let ownPocket=shotPocketed===true;if(!ownPocket&&mode!=='practice')turn=turn==='you'?'bot':'you';if(shotCount===1&&firstHit?.n===8){say('ฟาวล์: โดนลูกดำก่อน');turn='bot'}}updateHud();draw();if(turn==='bot'&&mode==='bot'&&!gameOver)setTimeout(botShot,750);if(balls.filter(b=>b.alive&&b.n!==0&&b.n!==8).length===0&&balls.find(b=>b.n===8&&!b.alive)){gameOver=true;say('จบเกม!');setTimeout(()=>alert('จบเกม! กดเริ่มใหม่เพื่อเล่นอีกครั้ง'),250)}}
 function botShot(){if(gameOver||moving)return;let cue=balls[0],targets=balls.filter(b=>b.alive&&b.n!==0&&b.n!==8);if(!targets.length)targets=balls.filter(b=>b.alive&&b.n===8);if(!targets.length)return;let target=targets[Math.floor(Math.random()*targets.length)];aim=Math.atan2(target.y-cue.y,target.x-cue.x)+(Math.random()-.5)*.15;power=48+Math.random()*30;$('power').value=power;$('powerVal').textContent=Math.round(power);turn='bot';updateHud();let s=power*.105;cue.vx=Math.cos(aim)*s;cue.vy=Math.sin(aim)*s;moving=true;shotPocketed=false;firstHit=null;requestAnimationFrame(step)}
 $('power').addEventListener('input',e=>{power=+e.target.value;$('powerVal').textContent=power});$('shootBtn').onclick=shoot;$('aimBtn').onclick=()=>{aimAssist=!aimAssist;say(aimAssist?'เปิดเส้นช่วยเล็ง':'ปิดเส้นช่วยเล็ง');draw()};$('resetBtn').onclick=rack;$('backBtn').onclick=()=>{if(socket){socket.emit('leaveRoom');socket.disconnect();socket=null}$('game').style.display='none';$('home').style.display='block'};$('botMode').onclick=()=>start('bot');$('practiceMode').onclick=()=>start('practice');$('onlineMode').onclick=()=>{modal('<h2>เล่นออนไลน์</h2><p>สร้างห้องหรือเข้าห้องด้วยรหัส</p><input id="roomInput" placeholder="รหัสห้อง 3-8 ตัว"><input id="nameInput" placeholder="ชื่อผู้เล่น" value="Player"><button class="primary wide" id="joinBtn">สร้าง / เข้าห้อง</button><button class="wide" id="cancelBtn">ยกเลิก</button>');$('joinBtn').onclick=joinRoom;$('cancelBtn').onclick=closeModal};
