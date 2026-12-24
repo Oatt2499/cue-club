@@ -123,7 +123,7 @@ io.on('connection', socket => {
     if (!p || room.status !== 'playing' || !data) return;
     const now=Date.now(), elapsed=Math.max(.05,Math.min(.5,(now-(p.lastMoveAt||now-50))/1000));
     const nx=Number.isFinite(data.x)?data.x:p.x, nz=Number.isFinite(data.z)?data.z:p.z;
-    const dx=nx-p.x,dz=nz-p.z,dist=Math.hypot(dx,dz),maxStep=11*elapsed+.9;
+    const dx=nx-p.x,dz=nz-p.z,dist=Math.hypot(dx,dz),maxStep=8*elapsed+.18;
     if(dist>maxStep){const scale=maxStep/dist;p.x+=dx*scale;p.z+=dz*scale;}else{p.x=THREE_CLAMP(nx,-38,38);p.z=THREE_CLAMP(nz,-38,38);}
     if(ARENA_BLOCKS.some(([x,z,hx,hz])=>Math.abs(p.x-x)<hx+.45&&Math.abs(p.z-z)<hz+.45)){p.x-=dist>maxStep?dx*(maxStep/dist):dx;p.z-=dist>maxStep?dz*(maxStep/dist):dz;}
     p.y=0;
