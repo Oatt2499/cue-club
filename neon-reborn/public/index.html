@@ -93,8 +93,23 @@ const trimMat=new THREE.MeshStandardMaterial({color:0xff63ce,emissive:0x8a174f,e
 const eyeMat=new THREE.MeshBasicMaterial({color:0x35efff});
 function part(parent,geo,mat,pos,rot){const o=new THREE.Mesh(geo,mat);o.position.set(...pos);if(rot)o.rotation.set(...rot);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 const torso=part(girl,new THREE.CapsuleGeometry(.23,.48,5,12),skinMat,[0,.94,0]);
-const dress=part(girl,new THREE.ConeGeometry(.52,.78,8),dressMat,[0,.62,0],[0,Math.PI/8,0]);dress.scale.z=.72;
-part(girl,new THREE.TorusGeometry(.36,.035,8,24),trimMat,[0,.83,0],[Math.PI/2,0,0]);
+const dress=part(girl,new THREE.ConeGeometry(.52,.78,12),dressMat,[0,.62,0],[0,Math.PI/8,0]);dress.scale.z=.72;
+// Cute black-and-white maid uniform: frilled apron, lace hem, puff sleeves and headband.
+const maidWhite=new THREE.MeshStandardMaterial({color:0xfff4fb,roughness:.8});
+const maidPink=new THREE.MeshStandardMaterial({color:0xff8bdc,emissive:0x7a1b55,emissiveIntensity:.35});
+const apron=part(girl,new THREE.SphereGeometry(.32,20,16),maidWhite,[0,.72,-.335]);apron.scale.set(.78,1.12,.12);
+part(girl,new THREE.BoxGeometry(.22,.18,.035),maidWhite,[0,1.04,-.29]);
+part(girl,new THREE.TorusGeometry(.38,.045,8,32),maidWhite,[0,.29,0],[Math.PI/2,0,0]);
+part(girl,new THREE.TorusGeometry(.39,.022,8,32),maidPink,[0,.34,0],[Math.PI/2,0,0]);
+part(girl,new THREE.TorusGeometry(.25,.035,8,24),maidWhite,[0,1.19,0],[Math.PI/2,0,0]);
+for(const side of [-1,1]){
+ const puff=part(girl,new THREE.SphereGeometry(.19,16,12),maidWhite,[side*.36,1.12,0]);puff.scale.set(1,.8,1);
+ part(girl,new THREE.TorusGeometry(.11,.025,8,16),maidWhite,[side*.47,.78,0],[0,0,Math.PI/2]);
+}
+const headband=part(girl,new THREE.TorusGeometry(.34,.045,8,32,Math.PI),maidWhite,[0,2.02,0],[0,0,Math.PI]);
+const bowL=part(girl,new THREE.SphereGeometry(.13,12,10),maidPink,[-.22,2.06,-.015]);bowL.scale.set(1.5,.7,.35);
+const bowR=part(girl,new THREE.SphereGeometry(.13,12,10),maidPink,[.22,2.06,-.015]);bowR.scale.set(1.5,.7,.35);
+part(girl,new THREE.SphereGeometry(.07,12,10),trimMat,[0,2.06,-.05]);
 const headGirl=part(girl,new THREE.SphereGeometry(.39,24,20),skinMat,[0,1.72,-.04]);headGirl.scale.set(1,.98,.86);
 const fringe=part(girl,new THREE.SphereGeometry(.405,20,14),hairMat,[0,1.91,.015]);fringe.scale.set(1,.62,.92);
 for(let i=0;i<7;i++){const bang=part(girl,new THREE.ConeGeometry(.105,.42,8),hairMat,[-.29+i*.096,1.73,-.31],[.22,0,(i-3)*-.07]);}
