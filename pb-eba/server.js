@@ -43,13 +43,14 @@ const playersScore = room => Math.max(0,...[...room.players.values()].map(p=>p.k
 const cleanName = value => String(value || 'Soldier').replace(/[^a-zA-Z0-9ก-๙ _-]/g, '').trim().slice(0, 16) || 'Soldier';
 const roomSummary = room => ({ id: room.id, name: room.name, mode: room.mode, map: room.map, players: room.players.size, maxPlayers: MAX_PLAYERS, status: room.status, private: room.private });
 
-function finishMatch(room, reason='time') {
+function finishMatch(room, reason='time',forcedWinner=null) {
   if (!room || room.status !== 'playing') return;
-  room.status='finished'; clearTimeout(room.matchTimer);
+  room.status='finished'; clearTimeout(room.matchTimer);clearTimeout(room.bombTimer);clearTimeout(room.defuseTimer);
   const players=[...room.players.values()];
-  let winner='เสมอ';
-  if(room.mode==='ffa'){const top=Math.max(0,...players.map(p=>p.kills));const leaders=players.filter(p=>p.kills===top);winner=leaders.length===1?leaders[0].name:'เสมอ';}
-  else {const red=room.score.red||0,blue=room.score.blue||0;winner=red===blue?'เสมอ':(red>blue?'ทีมแดง':'ทีมฟ้า');}
+  let winner=forcedWinner||'เสมอ';
+  if(!forcedWinner&&room.mode==='bomb')winner=reason==='time'?'ทีมฟ้า':'ทีมแดง';
+  else if(!forcedWinner&&room.mode==='ffa'){const top=Math.max(0,...players.map(p=>p.kills));const leaders=players.filter(p=>p.kills===top);winner=leaders.length===1?leaders[0].name:'เสมอ';}
+  else if(!forcedWinner&&room.mode!=='bomb'){const red=room.score.red||0,blue=room.score.blue||0;winner=red===blue?'เสมอ':(red>blue?'ทีมแดง':'ทีมฟ้า');}
   io.to(room.id).emit('match:end',{reason,winner,score:room.score,players});
   clearTimeout(room.resetTimer);
   room.resetTimer=setTimeout(()=>{if(!rooms.has(room.id)||room.status!=='finished')return;room.status='waiting';for(const p of room.players.values()){p.hp=100;p.weapon='rifle';p.ammo=30;p.reserve=120;p.reloading=false;p.ready=p.id===room.hostId;p.kills=0;p.deaths=0;}io.to(room.id).emit('room:state',{room:roomSummary(room),players:[...room.players.values()],hostId:room.hostId});io.emit('rooms:list',[...rooms.values()].filter(r=>!r.private&&r.status==='waiting').map(roomSummary));},8000);
@@ -114,10 +115,10 @@ io.on('connection', socket => {
     if (!room || room.hostId !== socket.id) return typeof ack === 'function' && ack({ok:false,error:'เฉพาะหัวหน้าห้องเท่านั้น'});
     if (room.players.size < 2) return typeof ack === 'function' && ack({ok:false,error:'ต้องมีผู้เล่นอย่างน้อย 2 คน'});
     if ([...room.players.values()].some(p=>p.id!==room.hostId&&!p.ready)) return typeof ack === 'function' && ack({ok:false,error:'รอผู้เล่นทุกคนกดพร้อมก่อน'});
-    room.status = 'playing'; room.startedAt = Date.now(); room.score={red:0,blue:0};
+    room.status = 'playing'; room.startedAt = Date.now(); room.score={red:0,blue:0};room.bomb={planted:false,defusingBy:null,site:{x:0,z:0}};
     const teamSpawns={red:0,blue:0,free:0}; for (const p of room.players.values()) { p.hp=100; p.kills=0; p.deaths=0; p.weapon='rifle'; p.ammo=30; p.reserve=120; p.reloading=false; const side=teamSpawns[p.team]||0; teamSpawns[p.team]=side+1; p.x=(side%2?8:-8); p.y=0; p.z=p.team==='blue'?-12:(p.team==='red'?12:(side<2?12:-12)); p.yaw=p.z>0?0:Math.PI; p.lastMoveAt=Date.now(); }
-    io.to(room.id).emit('match:started', { room:roomSummary(room), players:[...room.players.values()], score:room.score, endsAt:room.startedAt+300000 });
-    room.matchTimer=setTimeout(()=>finishMatch(room,'time'),300000);
+    io.to(room.id).emit('match:started', { room:roomSummary(room), players:[...room.players.values()], score:room.score, endsAt:room.startedAt+(room.mode==='bomb'?120000:300000),bomb:room.bomb });
+    room.matchTimer=setTimeout(()=>finishMatch(room,'time',room.mode==='bomb'?'ทีมฟ้า':null),room.mode==='bomb'?120000:300000);
     if (typeof ack === 'function') ack({ok:true});
     io.emit('rooms:list', [...rooms.values()].filter(r => !r.private && r.status === 'waiting').map(roomSummary));
   });
@@ -133,7 +134,25 @@ io.on('connection', socket => {
     if(Number.isFinite(data.yaw))p.yaw=data.yaw;
     if(Number.isFinite(data.pitch))p.pitch=Math.max(-1.15,Math.min(1.15,data.pitch));
     p.lastMoveAt=now;
+    if(room.mode==='bomb'&&room.bomb?.defusingBy===socket.id&&Math.hypot(p.x-room.bomb.site.x,p.z-room.bomb.site.z)>4.5){room.bomb.defusingBy=null;clearTimeout(room.defuseTimer);io.to(room.id).emit('bomb:state',{bomb:room.bomb,seconds:Math.max(0,Math.ceil((35000-(Date.now()-room.bomb.plantedAt))/1000))});}
     socket.to(room.id).volatile.emit('player:state', { id:socket.id, team:p.team, x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch });
+  });
+  socket.on('bomb:plant',ack=>{
+    const room=rooms.get(socket.data.roomId),p=room?.players.get(socket.id);
+    if(!room||room.status!=='playing'||room.mode!=='bomb'||!p||p.team!=='red'||p.hp<=0||room.bomb?.planted)return typeof ack==='function'&&ack({ok:false,error:'ไม่สามารถวางระเบิดได้'});
+    if(Math.hypot(p.x-room.bomb.site.x,p.z-room.bomb.site.z)>4.5)return typeof ack==='function'&&ack({ok:false,error:'เข้าใกล้จุดวางระเบิดก่อน'});
+    room.bomb.planted=true;room.bomb.plantedBy=p.id;room.bomb.plantedAt=Date.now();clearTimeout(room.matchTimer);
+    room.bombTimer=setTimeout(()=>finishMatch(room,'bomb_exploded','ทีมแดง'),35000);
+    io.to(room.id).emit('bomb:state',{bomb:room.bomb,seconds:35});
+    if(typeof ack==='function')ack({ok:true});
+  });
+  socket.on('bomb:defuse',ack=>{
+    const room=rooms.get(socket.data.roomId),p=room?.players.get(socket.id);
+    if(!room||room.status!=='playing'||room.mode!=='bomb'||!p||p.team!=='blue'||p.hp<=0||!room.bomb?.planted||room.bomb.defusingBy)return typeof ack==='function'&&ack({ok:false,error:'ยังไม่สามารถเก็บกู้ได้'});
+    if(Math.hypot(p.x-room.bomb.site.x,p.z-room.bomb.site.z)>4.5)return typeof ack==='function'&&ack({ok:false,error:'เข้าใกล้ระเบิดก่อน'});
+    room.bomb.defusingBy=p.id;io.to(room.id).emit('bomb:state',{bomb:room.bomb,seconds:Math.max(0,Math.ceil((35000-(Date.now()-room.bomb.plantedAt))/1000))});
+    room.defuseTimer=setTimeout(()=>{const current=rooms.get(room.id),defuser=current?.players.get(p.id);if(current?.status==='playing'&&current.bomb?.defusingBy===p.id&&defuser?.hp>0&&Math.hypot(defuser.x-current.bomb.site.x,defuser.z-current.bomb.site.z)<=4.5)finishMatch(current,'bomb_defused','ทีมฟ้า');},5000);
+    if(typeof ack==='function')ack({ok:true});
   });
   socket.on('player:weapon', weapon => {
     const room=rooms.get(socket.data.roomId),p=room?.players.get(socket.id),spec=WEAPONS[weapon];
