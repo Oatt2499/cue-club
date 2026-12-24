@@ -1,0 +1,23 @@
+name: NEON REBORN checks
+on:
+  push:
+    branches: [neon-reborn]
+    paths:
+      - 'neon-reborn/**'
+      - '.github/workflows/neon-reborn.yml'
+  pull_request:
+    paths:
+      - 'neon-reborn/**'
+      - '.github/workflows/neon-reborn.yml'
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: neon-reborn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
