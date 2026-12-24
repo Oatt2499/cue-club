@@ -11,8 +11,8 @@
 <div class="controls"><div class="control-group"><button class="iconbtn" id="backBtn">⌂</button><button class="iconbtn" id="resetBtn">↻</button><button class="iconbtn" id="cameraBtn">FPS</button><button class="iconbtn" id="camMoveBtn">ปรับกล้อง</button></div><div class="control-group"><button class="iconbtn primary" id="shootBtn">ลากเพื่อยิง</button></div></div></section>
 <div class="menu" id="menu"><button id="menuHome">กลับหน้าหลัก</button><button id="menuReset">เริ่มเกมใหม่</button><button id="menuRules">กติกา 8 Ball</button></div>
 <div class="modal" id="modal"><div class="modal-card" id="modalContent"></div></div></main></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.1/three.min.js" onerror="this.onerror=null;var fallback=document.createElement('script');fallback.src='https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js';document.head.appendChild(fallback)"></script><script src="/socket.io/socket.io.js"></script><script>
-(()=>{const $=id=>document.getElementById(id),canvas=$('table');const W=1000,H=560,balls=[],pockets=[[38,38],[500,26],[962,38],[38,522],[500,534],[962,522]],R=12.5;let mode='bot',cameraMode='fps',cameraAdjust=false,cameraDrag=null,aim=0,power=55,drag=null,moving=false,turn='you',group=null,shotCount=0,socket=null,roomCode='',myId='',aimAssist=true,gameOver=false,ballInHand=false,shotPocketed=false,firstHit=null,toastTimer;
+<script src="/socket.io/socket.io.js"></script><script>
+function startGame(){const $=id=>document.getElementById(id),canvas=$('table');const W=1000,H=560,balls=[],pockets=[[38,38],[500,26],[962,38],[38,522],[500,534],[962,522]],R=12.5;let mode='bot',cameraMode='fps',cameraAdjust=false,cameraDrag=null,aim=0,power=55,drag=null,moving=false,turn='you',group=null,shotCount=0,socket=null,roomCode='',myId='',aimAssist=true,gameOver=false,ballInHand=false,shotPocketed=false,firstHit=null,toastTimer;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const THREE=window.THREE;
 if(!THREE){say('โหลดระบบ 3D ไม่สำเร็จ กรุณารีเฟรช');return}
@@ -183,5 +183,15 @@ function modal(html){$('modalContent').innerHTML=html;$('modal').classList.add('
 function joinRoom(){roomCode=($('roomInput').value||'').trim().toUpperCase();let name=$('nameInput').value||'Player';if(!/^[A-Z0-9]{3,8}$/.test(roomCode)){say('รหัสห้อง 3-8 ตัวอักษร/ตัวเลข');return}socket=io();socket.on('connect',()=>socket.emit('joinRoom',{code:roomCode,name},res=>{if(!res.ok){say(res.error);return}closeModal();start('online');say('เข้าห้อง '+roomCode+' แล้ว')}));socket.on('notice',say);socket.on('roomUpdate',r=>{$('oppName').textContent=r.players.find(p=>p.id!==socket.id)?.name||'WAITING PLAYER';$('oppType').textContent='ROOM '+r.code});socket.on('gameShot',d=>{if(d.playerId===socket.id)return;if(moving)return;aim=d.angle;let c=balls[0],s=d.power*.115;c.vx=Math.cos(aim)*s;c.vy=Math.sin(aim)*s;moving=true;shotPocketed=false;requestAnimationFrame(step)})}
 $('menuBtn').onclick=()=>$('menu').classList.toggle('open');$('menuHome').onclick=$('backBtn').onclick;$('menuReset').onclick=rack;$('menuRules').onclick=()=>modal('<h2>กติกา 8 Ball</h2><p>แทงลูกสีพื้นหรือลายให้หมดกลุ่มของตนเอง จากนั้นแทงลูกดำหมายเลข 8 ลงหลุมเพื่อชนะ ห้ามลูกขาวลงหลุมหรือโดนลูกดำก่อนกลุ่มหมด</p><button class="primary wide" id="okBtn">เข้าใจแล้ว</button>');$('shopMode').onclick=()=>modal('<h2>ร้านไม้คิว</h2><p>ไม้คิวรุ่นเริ่มต้นพร้อมใช้งาน ไอเทมตกแต่งเพิ่มเติมจะเปิดในอัปเดตถัดไป</p><button class="primary wide" id="okBtn">ปิด</button>');$('modalContent').addEventListener('click',e=>{if(e.target.id==='okBtn')closeModal()});
 window.addEventListener('resize',resizeCanvas);window.addEventListener('orientationchange',()=>setTimeout(resizeCanvas,180));setCameraPreset();rack();resizeCanvas();
+}
+(function loadThreeAndStart(){
+ if(window.THREE){startGame();return;}
+ const sources=["https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js","https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.1/three.min.js"];
+ let index=0;
+ function loadNext(){
+  if(index>=sources.length){const h=document.querySelector(".home");if(h){const msg=document.createElement("p");msg.style.cssText="color:#ffb4a8;font-size:13px";msg.textContent="โหลดระบบ 3D ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วรีเฟรช";h.appendChild(msg);}return;}
+  const script=document.createElement("script");script.src=sources[index++];script.onload=()=>{if(window.THREE)startGame();else loadNext();};script.onerror=loadNext;document.head.appendChild(script);
+ }
+ loadNext();
 })();
 </script></body></html>
