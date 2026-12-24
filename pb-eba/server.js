@@ -51,7 +51,7 @@ function finishMatch(room, reason='time') {
   else {const red=room.score.red||0,blue=room.score.blue||0;winner=red===blue?'เสมอ':(red>blue?'ทีมแดง':'ทีมฟ้า');}
   io.to(room.id).emit('match:end',{reason,winner,score:room.score,players});
   clearTimeout(room.resetTimer);
-  room.resetTimer=setTimeout(()=>{if(!rooms.has(room.id)||room.status!=='finished')return;room.status='waiting';for(const p of room.players.values()){p.hp=100;p.ammo=30;p.reserve=120;p.reloading=false;p.ready=false;p.kills=0;p.deaths=0;}io.to(room.id).emit('room:state',{room:roomSummary(room),players:[...room.players.values()],hostId:room.hostId});io.emit('rooms:list',[...rooms.values()].filter(r=>!r.private&&r.status==='waiting').map(roomSummary));},8000);
+  room.resetTimer=setTimeout(()=>{if(!rooms.has(room.id)||room.status!=='finished')return;room.status='waiting';for(const p of room.players.values()){p.hp=100;p.ammo=30;p.reserve=120;p.reloading=false;p.ready=p.id===room.hostId;p.kills=0;p.deaths=0;}io.to(room.id).emit('room:state',{room:roomSummary(room),players:[...room.players.values()],hostId:room.hostId});io.emit('rooms:list',[...rooms.values()].filter(r=>!r.private&&r.status==='waiting').map(roomSummary));},8000);
   io.emit('rooms:list',[...rooms.values()].filter(r=>!r.private&&r.status==='waiting').map(roomSummary));
 }
 
@@ -65,7 +65,7 @@ function leaveRoom(socket) {
   room.players.delete(socket.id);
   if (!room.players.size) { clearTimeout(room.matchTimer); clearTimeout(room.resetTimer); rooms.delete(id); }
   else {
-    if (room.hostId === socket.id) room.hostId = room.players.keys().next().value;
+    if (room.hostId === socket.id) { room.hostId = room.players.keys().next().value; const nextHost=room.players.get(room.hostId); if(nextHost)nextHost.ready=true; }
     io.to(id).emit('room:state', { room: roomSummary(room), players: [...room.players.values()], hostId: room.hostId });
     if(room.status==='playing'&&room.players.size<2)finishMatch(room,'opponent_left');
   }
@@ -77,6 +77,7 @@ io.on('connection', socket => {
   socket.on('room:list', () => socket.emit('rooms:list', [...rooms.values()].filter(r => !r.private && r.status === 'waiting').map(roomSummary)));
 
   socket.on('room:create', (data = {}, ack = () => {}) => {
+    const now=Date.now();if(now-(socket.data.lastRoomCreate||0)<1500)return ack({ok:false,error:'กรุณารอสักครู่ก่อนสร้างห้องใหม่'});socket.data.lastRoomCreate=now;
     leaveRoom(socket);
     let id; do { id=crypto.randomBytes(4).toString('hex').slice(0,6).toUpperCase(); } while(rooms.has(id));
     const player = { id: socket.id, name: cleanName(data.name), team: 'red', ready: true, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 100, kills: 0, deaths: 0 };
