@@ -1,12 +1,14 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { Server } = require('socket.io');
 
 const publicRoot = path.join(__dirname, 'public');
 const types = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.json':'application/json' };
 const server = http.createServer((req, res) => {
-  const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+  let pathname; try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { res.writeHead(400); return res.end('Bad request'); }
+  if (pathname === '/healthz') { res.writeHead(200, {'Content-Type':'application/json'}); return res.end(JSON.stringify({ok:true,service:'PB EBA'})); }
   const relative = pathname === '/' ? '/index.html' : pathname;
   const file = path.resolve(publicRoot, '.' + relative);
   if (!file.startsWith(publicRoot + path.sep) && file !== path.join(publicRoot, 'index.html')) {
@@ -74,7 +76,7 @@ io.on('connection', socket => {
 
   socket.on('room:create', (data = {}, ack = () => {}) => {
     leaveRoom(socket);
-    const id = Math.random().toString(36).slice(2, 8).toUpperCase();
+    let id; do { id=crypto.randomBytes(4).toString('hex').slice(0,6).toUpperCase(); } while(rooms.has(id));
     const player = { id: socket.id, name: cleanName(data.name), team: 'red', ready: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 100, kills: 0, deaths: 0 };
     const room = { id, name: cleanName(data.roomName || 'Tactical Room'), mode: ['tdm','ffa','bomb'].includes(data.mode) ? data.mode : 'tdm', map: 'training-yard', private: !!data.private, password: String(data.password || '').slice(0, 24), status: 'waiting', score:{red:0,blue:0}, hostId: socket.id, players: new Map([[socket.id, player]]), createdAt: Date.now() };
     rooms.set(id, room); socket.join(id); socket.data.roomId = id;
@@ -83,12 +85,12 @@ io.on('connection', socket => {
   });
 
   socket.on('room:join', (data = {}, ack = () => {}) => {
-    leaveRoom(socket);
     const room = rooms.get(String(data.id || '').toUpperCase());
     if (!room) return ack({ ok:false, error:'ไม่พบห้องนี้' });
     if (room.status !== 'waiting') return ack({ ok:false, error:'การแข่งขันเริ่มแล้ว' });
     if (room.players.size >= MAX_PLAYERS) return ack({ ok:false, error:'ห้องเต็มแล้ว' });
     if (room.private && room.password !== String(data.password || '')) return ack({ ok:false, error:'รหัสห้องไม่ถูกต้อง' });
+    leaveRoom(socket);
     const team = room.mode === 'ffa' ? 'free' : ([...room.players.values()].filter(p => p.team === 'red').length <= [...room.players.values()].filter(p => p.team === 'blue').length ? 'red' : 'blue');
     const player = { id: socket.id, name: cleanName(data.name), team, ready:false, x:0, y:0, z:0, yaw:0, pitch:0, hp:100, kills:0, deaths:0, ammo:30, reserve:120, reloading:false };
     room.players.set(socket.id, player); socket.join(room.id); socket.data.roomId = room.id;
@@ -143,17 +145,18 @@ io.on('connection', socket => {
     if (now - (shooter.lastShotAt || 0) < 95) return;
     shooter.lastShotAt = now; shooter.ammo--;
     io.to(room.id).emit('player:ammo',{id:shooter.id,ammo:shooter.ammo,reserve:shooter.reserve});
-    const yaw = shooter.yaw || 0;
-    let target = null, best = 24;
-    for (const candidate of room.players.values()) {
-      if (candidate.id === shooter.id || candidate.hp <= 0 || shotBlocked(shooter.x,shooter.z,candidate.x,candidate.z)) continue;
-      if (room.mode === 'tdm' && candidate.team === shooter.team) continue;
-      const dx = candidate.x - shooter.x, dz = candidate.z - shooter.z;
-      const distance = Math.hypot(dx, dz);
-      if (distance > best || distance < 0.1) continue;
-      const targetYaw = Math.atan2(dx, -dz);
-      const delta = Math.atan2(Math.sin(targetYaw-yaw), Math.cos(targetYaw-yaw));
-      if (Math.abs(delta) <= 0.105) { target = candidate; best = distance; }
+    const yaw=shooter.yaw||0,pitch=shooter.pitch||0;
+    const dir={x:Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)};
+    let target=null,best=24;
+    for(const candidate of room.players.values()){
+      if(candidate.id===shooter.id||candidate.hp<=0||shotBlocked(shooter.x,shooter.z,candidate.x,candidate.z))continue;
+      if(room.mode==='tdm'&&candidate.team===shooter.team)continue;
+      const vx=candidate.x-shooter.x,vy=-.35,vz=candidate.z-shooter.z;
+      const projection=vx*dir.x+vy*dir.y+vz*dir.z;
+      if(projection<.1||projection>best)continue;
+      const px=vx-projection*dir.x,py=vy-projection*dir.y,pz=vz-projection*dir.z;
+      const miss=Math.hypot(px,py,pz);
+      if(miss<=.72){target=candidate;best=projection;}
     }
     io.to(room.id).emit('player:fire', { id:socket.id, direction:{yaw}, at:now });
     if (target) {
@@ -168,7 +171,7 @@ io.on('connection', socket => {
         setTimeout(() => {
           const current = rooms.get(room.id), p = current?.players.get(target.id);
           if (!p || current.status !== 'playing') return;
-          p.hp=100; p.ammo=30; p.reserve=120; p.x=(Math.random()-.5)*18; p.z=(Math.random()-.5)*18;
+          p.hp=100; p.ammo=30; p.reserve=120; let spawn; do { spawn={x:(Math.random()-.5)*48,z:(Math.random()-.5)*48}; } while(ARENA_BLOCKS.some(([x,z,hx,hz])=>Math.abs(spawn.x-x)<hx+1&&Math.abs(spawn.z-z)<hz+1)); p.x=spawn.x; p.z=spawn.z; p.yaw=p.z>0?Math.PI:0; p.lastMoveAt=Date.now();
           io.to(room.id).emit('player:respawn', { id:p.id, x:p.x, y:p.y, z:p.z, hp:p.hp });
         }, 2500);
       }
