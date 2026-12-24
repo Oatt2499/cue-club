@@ -180,20 +180,21 @@ io.on('connection', socket => {
     io.to(room.id).emit('player:ammo',{id:shooter.id,weapon:shooter.weapon,ammo:shooter.ammo,reserve:shooter.reserve});
     const yaw=shooter.yaw||0,pitch=shooter.pitch||0;
     const dir={x:Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:-Math.cos(yaw)*Math.cos(pitch)};
-    let target=null,best=24;
+    let target=null,best=24,headshot=false;
     for(const candidate of room.players.values()){
       if(candidate.id===shooter.id||candidate.hp<=0||shotBlocked(shooter.x,shooter.z,candidate.x,candidate.z))continue;
       if(room.mode==='tdm'&&candidate.team===shooter.team)continue;
-      const vx=candidate.x-shooter.x,vy=-.35,vz=candidate.z-shooter.z;
-      const projection=vx*dir.x+vy*dir.y+vz*dir.z;
-      if(projection<.1||projection>best)continue;
-      const px=vx-projection*dir.x,py=vy-projection*dir.y,pz=vz-projection*dir.z;
-      const miss=Math.hypot(px,py,pz);
-      if(miss<=.72){target=candidate;best=projection;}
+      const vx=candidate.x-shooter.x,vz=candidate.z-shooter.z;
+      for(const point of [{vy:0,head:true,radius:.27},{vy:-.45,head:false,radius:.76}]){
+        const projection=vx*dir.x+point.vy*dir.y+vz*dir.z;
+        if(projection<.1||projection>best)continue;
+        const px=vx-projection*dir.x,py=point.vy-projection*dir.y,pz=vz-projection*dir.z;
+        if(Math.hypot(px,py,pz)<=point.radius){target=candidate;best=projection;headshot=point.head;break;}
+      }
     }
     io.to(room.id).emit('player:fire', { id:socket.id, direction:{yaw,pitch}, at:now });
     if (target) {
-      target.hp = Math.max(0, target.hp - weapon.damage);
+      target.hp = Math.max(0, target.hp - weapon.damage*(headshot?2:1));
       if (target.hp === 0) {
         shooter.kills++; target.deaths++;
         if(room.bomb?.defusingBy===target.id){room.bomb.defusingBy=null;clearTimeout(room.defuseTimer);io.to(room.id).emit('bomb:state',{bomb:room.bomb,seconds:Math.max(0,Math.ceil((35000-(Date.now()-room.bomb.plantedAt))/1000))});}
@@ -201,7 +202,7 @@ io.on('connection', socket => {
         else room.score.red=playersScore(room);
         io.to(room.id).emit('match:score',{score:room.score,mode:room.mode,players:[...room.players.values()]});
         if((room.mode==='tdm'&&room.score[shooter.team]>=20)||(room.mode==='ffa'&&shooter.kills>=20)){finishMatch(room,'limit');}
-        io.to(room.id).emit('match:elimination', { shooterId:shooter.id, targetId:target.id, shooterName:shooter.name, targetName:target.name, shooterKills:shooter.kills, targetDeaths:target.deaths });
+        io.to(room.id).emit('match:elimination', { shooterId:shooter.id, targetId:target.id, shooterName:shooter.name, targetName:target.name, shooterKills:shooter.kills, targetDeaths:target.deaths, headshot });
         setTimeout(() => {
           const current = rooms.get(room.id), p = current?.players.get(target.id);
           if (!p || current.status !== 'playing') return;
@@ -209,7 +210,7 @@ io.on('connection', socket => {
           io.to(room.id).emit('player:respawn', { id:p.id, x:p.x, y:p.y, z:p.z, yaw:p.yaw, hp:p.hp });io.to(room.id).emit('player:ammo',{id:p.id,weapon:p.weapon,ammo:p.ammo,reserve:p.reserve});
         }, 2500);
       }
-      io.to(room.id).emit('match:hit', { shooterId:shooter.id, targetId:target.id, hp:target.hp, killed:target.hp===0 });
+      io.to(room.id).emit('match:hit', { shooterId:shooter.id, targetId:target.id, hp:target.hp, killed:target.hp===0, headshot });
     }
   });
   socket.on('disconnect', () => leaveRoom(socket));
