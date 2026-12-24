@@ -138,7 +138,7 @@ io.on('connection', socket => {
   socket.on('player:weapon', weapon => {
     const room=rooms.get(socket.data.roomId),p=room?.players.get(socket.id),spec=WEAPONS[weapon];
     if(!p||p.hp<=0||room.status!=='playing'||!spec||p.reloading)return;
-    p.weapon=weapon;p.ammo=spec.mag;p.reserve=spec.reserve;
+    p.weapon=weapon;p.ammo=Math.min(p.ammo,spec.mag);p.lastShotAt=0;
     io.to(room.id).emit('player:ammo',{id:p.id,weapon:p.weapon,ammo:p.ammo,reserve:p.reserve});
   });
   socket.on('player:reload', ack => {
