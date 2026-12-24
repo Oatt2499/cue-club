@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>CUE CLUB</title>
+<style>
+:root{color-scheme:dark;--gold:#e9bd65;--bg:#101713;--panel:#19231e;--muted:#aab8ad}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#26392d,#0c120f 65%);font-family:system-ui,sans-serif;color:#f5f5ef;min-height:100vh}
+header{padding:18px 16px;text-align:center;border-bottom:1px solid #ffffff18}h1{margin:0;color:var(--gold);letter-spacing:5px;font-size:clamp(28px,7vw,42px)}header p{margin:5px 0 0;color:var(--muted);font-size:13px}
+main{width:min(960px,100%);margin:auto;padding:16px;display:grid;gap:14px}.panel{background:#19231eeF;border:1px solid #ffffff18;border-radius:16px;padding:15px;box-shadow:0 12px 35px #0005}
+.row{display:flex;gap:8px;flex-wrap:wrap}input,button{font:inherit;border-radius:10px;padding:12px;border:1px solid #ffffff25}input{background:#0d1510;color:white;min-width:0;flex:1}button{background:var(--gold);color:#21190b;font-weight:700;border:0;cursor:pointer}button.secondary{background:#34463a;color:white}button:disabled{opacity:.45}
+#status{color:var(--muted);font-size:13px;margin-top:8px}.game{display:grid;grid-template-columns:1fr;gap:12px}canvas{display:block;width:100%;height:auto;aspect-ratio:1.8;background:#075c3c;border:10px solid #5c351d;border-radius:14px;touch-action:none}
+.players{display:flex;gap:8px;flex-wrap:wrap}.player{background:#26372c;border-radius:9px;padding:8px 10px;font-size:13px}.player.me{outline:1px solid var(--gold)}
+#messages{height:130px;overflow:auto;background:#0d1510;border-radius:10px;padding:9px;font-size:13px;color:#dce5dc}#messages div{margin:3px 0}.small{font-size:12px;color:var(--muted)}
+@media(min-width:760px){.game{grid-template-columns:1.5fr 1fr;align-items:start}}
+</style>
+</head>
+<body>
+<header><h1>CUE CLUB</h1><p>ONLINE SNOOKER & POOL CLUB</p></header>
+<main>
+<section class="panel">
+<h2 style="margin:0 0 12px;color:var(--gold)">เข้าร่วมโต๊ะ</h2>
+<div class="row"><input id="name" maxlength="18" placeholder="ชื่อผู้เล่น" value="Player"><input id="room" maxlength="8" placeholder="รหัสห้อง เช่น CLUB1" value="CLUB1"><button id="join">เข้าห้อง</button></div>
+<div id="status">กำลังเชื่อมต่อเซิร์ฟเวอร์...</div>
+</section>
+<section class="panel game">
+<div><h2 style="margin:0 0 10px;color:var(--gold)">โต๊ะฝึกซ้อม</h2>
+<canvas id="table" width="900" height="500"></canvas>
+<p class="small">หน้าจอนี้เป็นโต๊ะตัวอย่างสำหรับทดสอบการเชื่อมต่อและการแสดงผลบนมือถือ</p></div>
+<div><h3 style="margin:0 0 9px">ผู้เล่นในห้อง <span id="count">0/4</span></h3><div class="players" id="players"></div>
+<h3>แชตในห้อง</h3><div id="messages"></div><div class="row" style="margin-top:8px"><input id="chatInput" placeholder="พิมพ์ข้อความ..." maxlength="160"><button id="send">ส่ง</button></div>
+<div class="row" style="margin-top:12px"><button class="secondary" id="leave">ออกจากห้อง</button></div>
+</div>
+</section>
+</main>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket=io();
+const $=id=>document.getElementById(id);
+let currentRoom=null,myId=null;
+socket.on("connect",()=>{myId=socket.id;$("status").textContent="เชื่อมต่อเซิร์ฟเวอร์แล้ว พร้อมเข้าห้อง"});
+socket.on("connect_error",()=>{$("status").textContent="เชื่อมต่อไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ"});
+$("join").onclick=()=>{socket.emit("joinRoom",{name:$("name").value,code:$("room").value},res=>{if(!res.ok){$("status").textContent=res.error;return}currentRoom=res.room.code;$("status").textContent="เข้าห้อง "+currentRoom+" สำเร็จ"});};
+$("leave").onclick=()=>{socket.emit("leaveRoom");currentRoom=null;$("players").innerHTML="";$("count").textContent="0/4";$("status").textContent="ออกจากห้องแล้ว"};
+socket.on("roomUpdate",room=>{if(!currentRoom)currentRoom=room.code;$("count").textContent=room.players.length+"/4";$("players").innerHTML="";room.players.forEach(p=>{let el=document.createElement("div");el.className="player"+(p.id===myId?" me":"");el.textContent=p.name+(p.id===myId?" (คุณ)":"");$("players").appendChild(el)})});
+function line(t){let d=document.createElement("div");d.textContent=t;$("messages").appendChild(d);$("messages").scrollTop=$("messages").scrollHeight}
+socket.on("notice",line);socket.on("chat",m=>line(m.name+": "+m.message));
+function send(){let v=$("chatInput").value.trim();if(v){socket.emit("chat",v);$("chatInput").value=""}}
+$("send").onclick=send;$("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")send()});
+const c=$("table"),ctx=c.getContext("2d");
+function draw(){
+ ctx.clearRect(0,0,c.width,c.height);ctx.fillStyle="#087047";ctx.fillRect(0,0,900,500);
+ ctx.strokeStyle="#d5bd86";ctx.lineWidth=4;ctx.strokeRect(35,35,830,430);
+ for(const [x,y] of [[35,35],[450,35],[865,35],[35,465],[450,465],[865,465]]){ctx.beginPath();ctx.arc(x,y,19,0,Math.PI*2);ctx.fillStyle="#07110b";ctx.fill()}
+ ctx.beginPath();ctx.moveTo(190,35);ctx.lineTo(190,465);ctx.strokeStyle="#d8c79b";ctx.lineWidth=2;ctx.stroke();
+ const balls=[[270,250,"#fff"],[550,220,"#e33"],[575,250,"#f4c542"],[550,280,"#2469db"],[600,250,"#171717"]];
+ balls.forEach(([x,y,col])=>{ctx.beginPath();ctx.arc(x,y,13,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();ctx.strokeStyle="#ffffff66";ctx.lineWidth=2;ctx.stroke()});
+ ctx.fillStyle="#ffffff99";ctx.font="18px system-ui";ctx.fillText("CUE CLUB",390,485);
+}
+draw();
+</script>
+</body></html>
