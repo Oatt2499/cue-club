@@ -32,7 +32,7 @@ function ack(socket,name,data) {
 
 test('PB EBA serves health and runs a 2-player online TDM lifecycle', async t => {
   const port=await freePort();
-  const child=spawn(process.execPath,['server.js'],{cwd:__dirname+'/.',env:{...process.env,PORT:String(port)},stdio:'ignore'});
+  const child=spawn(process.execPath,['server.js'],{cwd:path.join(__dirname,'..'),env:{...process.env,PORT:String(port)},stdio:'ignore'});
   const sockets=[];
   t.after(async()=>{for(const s of sockets)s.disconnect();child.kill('SIGTERM');});
   const base='http://127.0.0.1:'+port;
