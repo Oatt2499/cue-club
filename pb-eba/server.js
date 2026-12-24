@@ -80,7 +80,7 @@ io.on('connection', socket => {
     const now=Date.now();if(now-(socket.data.lastRoomCreate||0)<1500)return ack({ok:false,error:'กรุณารอสักครู่ก่อนสร้างห้องใหม่'});socket.data.lastRoomCreate=now;
     leaveRoom(socket);
     let id; do { id=crypto.randomBytes(4).toString('hex').slice(0,6).toUpperCase(); } while(rooms.has(id));
-    const player = { id: socket.id, name: cleanName(data.name), team: 'red', ready: true, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 100, kills: 0, deaths: 0 };
+    const player = { id: socket.id, name: cleanName(data.name), team: data.mode==='ffa'?'free':'red', ready: true, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, hp: 100, kills: 0, deaths: 0 };
     const room = { id, name: cleanName(data.roomName || 'Tactical Room'), mode: ['tdm','ffa','bomb'].includes(data.mode) ? data.mode : 'tdm', map: 'training-yard', private: !!data.private, password: String(data.password || '').slice(0, 24), status: 'waiting', score:{red:0,blue:0}, hostId: socket.id, players: new Map([[socket.id, player]]), createdAt: Date.now() };
     rooms.set(id, room); socket.join(id); socket.data.roomId = id;
     ack({ ok: true, room: roomSummary(room), players: [...room.players.values()], hostId: room.hostId });
