@@ -66,7 +66,7 @@ function leaveRoom(socket) {
   if (!room) return;
   room.players.delete(socket.id);
   if(room.bomb?.defusingBy===socket.id){room.bomb.defusingBy=null;clearTimeout(room.defuseTimer);io.to(id).emit('bomb:state',{bomb:room.bomb,seconds:Math.max(0,Math.ceil((35000-(Date.now()-room.bomb.plantedAt))/1000))});}
-  if (!room.players.size) { clearTimeout(room.matchTimer); clearTimeout(room.resetTimer); rooms.delete(id); }
+  if (!room.players.size) { clearTimeout(room.matchTimer); clearTimeout(room.resetTimer); clearTimeout(room.bombTimer); clearTimeout(room.defuseTimer); rooms.delete(id); }
   else {
     if (room.hostId === socket.id) { room.hostId = room.players.keys().next().value; const nextHost=room.players.get(room.hostId); if(nextHost)nextHost.ready=true; }
     io.to(id).emit('room:state', { room: roomSummary(room), players: [...room.players.values()], hostId: room.hostId });
